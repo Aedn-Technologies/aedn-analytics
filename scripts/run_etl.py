@@ -36,7 +36,7 @@ def last_success(cur, job):
 # property in OPERA_RESORT_RUN and replaces only that property's rows
 PER_PROPERTY = {"extract_key_events.py", "extract_group_recon.py", "extract_rates.py", "extract_stat_daily.py",
                 "extract_otb.py", "extract_guest_history.py", "extract_rooms.py", "extract_blocks.py",
-                "extract_finance.py", "extract_rep_manager.py"}
+                "extract_finance.py", "extract_rep_manager.py", "extract_specials.py"}
 
 
 def run(*args):
@@ -163,6 +163,10 @@ def main():
             run("extract_blocks.py")
         except SystemExit as e:
             log.error("Block extract failed (Occupancy Forecast groups not refreshed): %s", e)
+        try:   # 9.2.24: special request codes per reservation (Specials Statistics, dashboard)
+            run("extract_specials.py")
+        except SystemExit as e:
+            log.error("Special requests not loaded (Specials Statistics not refreshed): %s", e)
         rates()                                  # before the forecast run, which rebuilds the rate check
         try:
             run("extract_finance.py", "--days", "7")

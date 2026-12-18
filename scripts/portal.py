@@ -122,6 +122,9 @@ SHORT = {   # one line per card; the full description shows when you point at th
     "toprepeat": "Guests with the most stays (guest names).",
     "directrepeat": "Repeat guests on direct, full-rate stays only (guest names).",
     "accompanylive": "Accompanying guests staying on a date, with the main guest (guest names).",
+    "specials": "Reservations with a special request, by room number then request (guest names).",
+    "specialcodes": "The property's special request codes and how many arrivals carry each.",
+    "specialstats": "Rooms, persons, arrivals and revenue per special request: day, month and year.",
     "netrate": "Rate per paid night: gross, tax, net, package, accommodation, after commission.",
     "useraccounts": "OPERA logins tied to this property: status and use in the last 90 days.",
 }

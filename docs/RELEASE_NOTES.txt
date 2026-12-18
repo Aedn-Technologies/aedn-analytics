@@ -2,6 +2,36 @@ Aedn Analytics - release notes (formerly OPERA Analytics)
 ==============================================================================
 One version number everywhere: scripts\version.py (reports, Control Panel, setup wizard footer, Setup.exe name).
 
+9.2.25  (18 Dec 2026)
+ * Fix: the Special Requests filter showed only "All". OPERA can file the special request codes under a chain or
+   other resort code than the property's, so the list now takes the property's codes, else every code used on the
+   property's reservations, else every code in OPERA's list (inactive codes included, for older bookings). Pick
+   one code (ANNIV, CRIB ...) to print that group alone, ordered by room number; All = every request, by room
+   number then request. If the codes still cannot be read, the filter becomes a box to type a code.
+ * Special Request Codes lists the same codes (the property's, or any used on its reservations).
+ * Build the Reports menu prints how many codes the filter got and from where.
+
+9.2.24  (18 Dec 2026)
+ * New report: Special Requests (Front desk, live from OPERA, guest names). OPERA's Special Requests report: room,
+   guest name, adults, room type, arrival, departure, special request, description and status, ordered by room
+   number (no room yet last), then special request. Filters: arrival from / to (default today), one special request
+   or All, Show = In house now. A count per special request (reservations and adults) heads the list.
+ * New report: Special Request Codes (Front desk, live): the property's codes and descriptions as set up in OPERA,
+   active or inactive, with how many arrivals in the next 30 days carry each.
+ * New report: Specials Statistics (Revenue and forecast): OPERA's Specials Statistics - rooms, persons, arrivals,
+   no-shows and cancellations (rooms and persons), room, food, other and total revenue and average room rate per
+   special request, for the business date, the month to date and the calendar year to date. Figures from the
+   night-audit statistics, as OPERA's own report. A reservation with two special requests counts under each.
+ * Dashboard, Guests & Markets tab: Guest special requests - room nights by request this month vs the same days
+   last year, special requests on the books for the next 30 nights, and the calendar year to date vs last year.
+ * New nightly load extract_specials.py: reservation number and special request code only (no guest names, no
+   free-text comments). New warehouse file sql/17a_pg_v92_specials.sql.
+ * DBA kit: 02_grants_and_views.sql also grants SELECT on OPERA.SPECIAL_REQUESTS (the code list). Until it is
+   granted, the two live reports show as "coming next" and the statistics show code numbers (#123).
+ * 79 reports (42 warehouse, 37 live). Checked on the property's own warehouse structure (upgrade run twice): 222
+   warehouse report queries, 186 dashboard queries and 144 live report queries pass; statistics checked against
+   hand-counted sample figures (day, month, calendar year).
+
 9.2.23  (18 Dec 2026)
  * Apply update also hands objects an older version made under another account to the loader account (as setup
    step 4 does), so an upgraded server does not depend on step 4 having been run again.

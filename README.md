@@ -1,6 +1,6 @@
 # Aedn Analytics — dashboards and reports for OPERA PMS
 
-Live dashboards, 76 ready-made reports and one-click PDFs for hotels running **OPERA PMS on-premises**, read straight
+Live dashboards, 79 ready-made reports and one-click PDFs for hotels running **OPERA PMS on-premises**, read straight
 from the OPERA database through a read-only account. OPERA is never changed.
 
 Developed by **Tyrone Whittingham** · **Aedn Technologies**
@@ -9,8 +9,8 @@ Developed by **Tyrone Whittingham** · **Aedn Technologies**
 
 - **Dashboards** (Metabase): occupancy, ADR, RevPAR and revenue for last night, month and year to date against last
   year; pace, pick-up, forecast, market and channel mix.
-- **76 reports** for leadership, front office, reservations and revenue, sales and groups, finance, housekeeping and
-  security: 41 from the history warehouse and 35 live from OPERA. Full list: [REPORTS.md](REPORTS.md).
+- **79 reports** for leadership, front office, reservations and revenue, sales and groups, finance, housekeeping and
+  security: 42 from the history warehouse and 37 live from OPERA. Full list: [REPORTS.md](REPORTS.md).
 - **Print portal**: staff pick a report and dates and print or save a PDF, grouped by role.
 - **Control Panel**: refresh, catch-up, print packs, start and stop services, apply updates, support bundle.
 - **Several properties** on one OPERA database, each with its own fiscal year, currency and rooms to sell.

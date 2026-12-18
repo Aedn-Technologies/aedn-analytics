@@ -138,7 +138,8 @@ EXTRA_CLICKS = {
     "Production by travel agent - month to date vs last year": {
         c: ("stays", {}) for c in ("Paid room nights", "Room revenue")},
 }
-REPORT_TITLES.update({"mroomtype": "Room Category Performance", "pace": "Booking Pace", "maintenance": "Out of Order report",
+REPORT_TITLES.update({"specialstats": "Specials Statistics", "specials": "Special Requests",
+                      "mroomtype": "Room Category Performance", "pace": "Booking Pace", "maintenance": "Out of Order report",
                       "arrivals": "Arrivals list", "departures": "Departures list",
                       "guestloyalty": "Guest Loyalty Explorer"})
 
@@ -883,6 +884,53 @@ SELECT stay_date, guests_on_books, forecast_guests, ly_guests FROM reporting.v_g
             {"guests_on_books": ser("Guests on the books", TY, "bar"), "forecast_guests": ser("Forecast guests", GOOD, "line"),
              "ly_guests": ser("Last year", LY, "line", **{"line.style": "dashed"})}, {},
             "Adults and children expected each night - use for kitchen and staffing plans.", 12, 7)
+
+    # 9.2.24: guest special requests (OPERA special request codes on the reservation; no names)
+    b.text("### Guest special requests\nReservations carrying an OPERA special request (anniversary, honeymoon, crib, "
+           "late check-out ...). A reservation with two requests counts under each.", 24, 2)
+    b.chart("Room nights with a special request - month to date vs same days last year", f"""
+WITH t AS (
+  SELECT code,
+         SUM(rooms) FILTER (WHERE business_date >= date_trunc('month', {LAST})::date AND business_date <= {LAST}) AS ty,
+         SUM(rooms) FILTER (WHERE business_date >= (date_trunc('month', {LAST}) - INTERVAL '1 year')::date
+                              AND business_date <= ({LAST} - INTERVAL '1 year')::date) AS ly
+  FROM reporting.rpt_specials_daily
+  WHERE business_date >= (date_trunc('month', {LAST}) - INTERVAL '1 year')::date
+  GROUP BY code)
+SELECT code, COALESCE(ty, 0) AS ty, COALESCE(ly, 0) AS ly FROM t
+WHERE COALESCE(ty, 0) + COALESCE(ly, 0) > 0 ORDER BY ty DESC NULLS LAST, code LIMIT 12""", "row", ["code"], ["ty", "ly"],
+            {"ty": ser("This year", TY), "ly": ser("Last year", LY)}, {"ty": INT, "ly": INT},
+            "Room nights from the night audit, by OPERA special request code.", 12, 7, to="specialstats")
+    b.chart("Special requests on the books - next 30 nights", f"""
+SELECT code, SUM(rooms) AS room_nights, SUM(arrival_rooms) AS arrivals
+FROM reporting.v_specials_otb
+WHERE stay_date > {LAST} AND stay_date <= {LAST} + 30
+GROUP BY code ORDER BY 2 DESC, 1 LIMIT 12""", "row", ["code"], ["room_nights", "arrivals"],
+            {"room_nights": ser("Room nights", TY), "arrivals": ser("Arriving rooms", BAND)},
+            {"room_nights": INT, "arrivals": INT},
+            "Confirmed bookings (not cancelled) with each request - for amenities, cribs and set-ups. "
+            "The Special Requests report lists the guests by room.", 12, 7, to="specials")
+    b.table("Special requests - calendar year to date vs last year", f"""
+WITH t AS (
+  SELECT code, MAX(description) AS descr,
+         SUM(rooms) FILTER (WHERE business_date >= date_trunc('year', {LAST})::date) AS rooms,
+         SUM(arr_rooms) FILTER (WHERE business_date >= date_trunc('year', {LAST})::date) AS arr,
+         SUM(room_revenue + food_revenue + other_revenue) FILTER (WHERE business_date >= date_trunc('year', {LAST})::date) AS rev,
+         SUM(room_revenue) FILTER (WHERE business_date >= date_trunc('year', {LAST})::date) AS rr,
+         SUM(rooms) FILTER (WHERE business_date < date_trunc('year', {LAST})::date
+                              AND business_date <= ({LAST} - INTERVAL '1 year')::date) AS ly_rooms
+  FROM reporting.rpt_specials_daily
+  WHERE business_date >= (date_trunc('year', {LAST}) - INTERVAL '1 year')::date AND business_date <= {LAST}
+  GROUP BY code)
+SELECT code AS "Special request", descr AS "Description", COALESCE(rooms, 0) AS "Room nights",
+       COALESCE(ly_rooms, 0) AS "Room nights last year", COALESCE(arr, 0) AS "Arrivals",
+       COALESCE(rev, 0) AS "Total revenue", ROUND(rr / NULLIF(rooms, 0), 2) AS "Average room rate"
+FROM t WHERE COALESCE(rooms, 0) + COALESCE(ly_rooms, 0) > 0
+ORDER BY rooms DESC NULLS LAST, code""",
+            {"Room nights": INT, "Room nights last year": INT, "Arrivals": INT, "Total revenue": MONEY0,
+             "Average room rate": MONEY2},
+            "1 January to the latest business date; last year = the same days a year earlier.", 24, 6,
+            to="specialstats", fit=True)
 
     # ============================== TRAVEL AGENTS & SOURCES ==============================
     b.tab("Travel Agents", "## Travel agents, tour operators and booking sources\nRoom revenue as posted at night audit "

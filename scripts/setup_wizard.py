@@ -865,6 +865,7 @@ def load_steps():
                   (f"{code}: rooms and room types", ("extract_rooms.py",), env),
                   (f"{code}: group blocks", ("extract_blocks.py",), env),
                   (f"{code}: rate codes", ("extract_rates.py",), env),
+                  (f"{code}: guest special requests", ("extract_specials.py",), env),
                   (f"{code}: revenue by transaction code from {fin[:4]}", ("extract_finance.py", "--from", fin), env),
                   (f"{code}: Manager Report lines from {fin[:4]}", ("extract_rep_manager.py", "--from", fin), env)]
     steps += [("Travel agents and companies", ("extract_accounts.py",), {}),

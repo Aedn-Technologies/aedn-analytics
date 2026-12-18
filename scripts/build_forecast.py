@@ -26,7 +26,9 @@ SQL_FILES = [SQL_DIR / "06_forecast_and_analytics.sql", SQL_DIR / "07_executive_
              SQL_DIR / "10_pg_discrepancies.sql", SQL_DIR / "11_pg_reports.sql",
              SQL_DIR / "12_pg_monthly_reports.sql", SQL_DIR / "13_pg_v84_reports.sql",
              SQL_DIR / "14_pg_v85_recon.sql", SQL_DIR / "15_pg_v86_outlook.sql",
-             SQL_DIR / "16_pg_v88_operations.sql", SQL_DIR / "17_pg_v89_rates.sql", SQL_DIR / "18_pg_v9_property_access.sql"]
+             SQL_DIR / "16_pg_v88_operations.sql", SQL_DIR / "17_pg_v89_rates.sql",
+             SQL_DIR / "17a_pg_v92_specials.sql",                 # 9.2.24: guest special requests
+             SQL_DIR / "18_pg_v9_property_access.sql"]            # last: the property filter covers every table
 log = get_logger("build_forecast")
 
 
@@ -44,6 +46,24 @@ def live_flash(pg, days=7):
     except Exception as e:  # noqa: BLE001
         pg.rollback()
         log.warning("Live Manager Flash skipped: %s", e)
+
+
+def specials(pg, fast=False):
+    """9.2.24: Specials Statistics from the night-audit figures (its own transaction: never stops the other tables)."""
+    try:
+        with pg.cursor() as c:
+            c.execute("SELECT to_regproc('reporting.refresh_specials') IS NOT NULL")
+            go = c.fetchone()[0]
+            if go and fast:   # intraday run: once a day is enough (night-audit figures)
+                c.execute("SELECT NOT EXISTS (SELECT 1 FROM reporting.rpt_specials_daily WHERE built_at >= CURRENT_DATE)")
+                go = c.fetchone()[0]
+            if go:
+                c.execute("SELECT reporting.refresh_specials()")
+                log.info(c.fetchone()[0])
+        pg.commit()
+    except Exception as e:  # noqa: BLE001
+        pg.rollback()
+        log.warning("Specials statistics skipped: %s", e)
 
 
 def report_tables(pg, fast):
@@ -174,6 +194,7 @@ def main():
             log.info("Forecast rebuilt (%s)", msg)
             live_flash(pg)
             report_tables(pg, a.fast)
+            specials(pg, a.fast)
             refresh_discrepancies(pg)
         except BaseException as e:
             pg.rollback()

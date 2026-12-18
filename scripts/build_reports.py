@@ -40,7 +40,7 @@ PARTS = "Report parts (no need to open)"
 SENSITIVITY = {
     "Front office - guest names": {"arrivals", "inhouse", "departures", "rooming", "cancellations", "noshows",
                                    "birthdays", "toprepeat", "directrepeat", "accompanylive", "notes", "attendants", "groupsinhouse",
-                                   "dupprofiles"},
+                                   "dupprofiles", "specials"},
     "Finance": {"grouprecon", "grouprecon_reviews", "commission", "trialbal", "cashier", "taxcollected", "nightaudit", "deposits", "flashcheck",
                 "araging", "comps", "coverage", "integrity", "rateoverrides", "credits", "payments", "channelvalue"},
     "Security and systems": {"roomkeys", "useraccounts", "changes", "upgradelog", "roommoves"},
@@ -49,12 +49,12 @@ SENSITIVITY = {
 # v9.2: the menu sections and Print portal tabs, by what staff do (was by the order reports were added). Each report is
 # in exactly one; permissions are separate (SENSITIVITY). (section heading, short tab name, report keys)
 TABS = [
-    ("Front desk", "Front desk", ["arrivals", "inhouse", "departures", "notes", "rooming", "cancellations", "noshows",
-                                  "birthdays", "accompanylive", "groupsinhouse"]),
+    ("Front desk", "Front desk", ["arrivals", "inhouse", "departures", "notes", "specials", "rooming", "cancellations",
+                                  "noshows", "birthdays", "accompanylive", "groupsinhouse", "specialcodes"]),
     ("Guests and loyalty", "Guests & loyalty", ["toprepeat", "directrepeat", "repeat", "guestloyalty", "stay", "accompany",
                                                 "dupprofiles"]),
     ("Revenue and forecast", "Revenue & forecast", ["managers", "overview", "statmatrix", "market", "pace", "pickup", "histfc",
-                                                    "fcchanges", "fcmix", "dowocc", "outlook", "extras"]),
+                                                    "fcchanges", "fcmix", "dowocc", "outlook", "extras", "specialstats"]),
     ("Rates", "Rates", ["ratecodeperf", "ratecodes", "raterestrictions", "netrate"]),
     ("Groups and partners", "Groups & partners", ["blocks", "groupquote", "cutoff", "window", "cancels"]),
     ("Finance", "Finance", ["deposits", "coverage", "araging", "trialbal", "cashier", "taxcollected", "nightaudit", "comps",
@@ -1044,6 +1044,42 @@ GROUP BY 1 ORDER BY 2 DESC LIMIT 10""", {"Total revenue": MONEY0}, None, 12, 7, 
                          card("Arrivals - notes", L.guest_notes_sql(probe, "arrivals", opt("report_date", bd_ora)), {}, None,
                               24, 10, totals=False),
                          card("In house - notes", L.guest_notes_sql(probe, "inhouse", ""), {}, None, 24, 10, totals=False)]))
+    # 9.2.24: OPERA's Special Requests report and the code list, live
+    miss = (needs("specials") or "").replace("DBA script 03e", "dba_kit\\02_grants_and_views.sql") or None
+    if not miss and not L.specials_available(probe):
+        miss = "needs read access to SPECIAL_REQUESTS and RESERVATION_SPECIAL_REQUESTS (dba_kit\\02_grants_and_views.sql)"
+    sp_codes = getattr(probe, "special_codes", []) or []
+    if not miss:
+        print(f"  Special Requests filter: {getattr(probe, 'special_codes_note', '') or 'no codes read - type a code'}")
+    sp_args = (opt("date_from", bd_ora), opt("date_to", bd_ora), opt("special", "'ALL'"),
+               opt("show", "'Arriving in the period'"))
+    rs.append(Report("specials", "Special Requests", "Front office - live from OPERA",
+                     "Reservations with a special request (anniversary, honeymoon, crib, late check-out ...), ordered by "
+                     "room number, then special request. Default: arriving today. Show = In house now lists guests "
+                     "checked in (the dates are then not used). Special request = one code, or All.", live=True,
+                     params=[("date_from", "Arrival from", "date"), ("date_to", "Arrival to", "date"),
+                             # a list of the codes; if OPERA's codes could not be read, a box to type one (e.g. ANNIV)
+                             ("special", "Special request", "list:" + "|".join(["All"] + sp_codes) if sp_codes
+                              else "text"),
+                             ("show", "Show", "list:Arriving in the period|In house now")],
+                     missing=miss,
+                     cards=[] if miss else [
+                         card("Count per special request", L.special_requests_summary_sql(probe, *sp_args),
+                              {"Reservations": INT, "Adults": INT},
+                              "A reservation with two special requests counts once under each.", 24, 6),
+                         card("Special requests by room", L.special_requests_sql(probe, *sp_args), {"Adults": INT},
+                              "One line per reservation and special request. Sorted by room number (no room yet last), "
+                              "then special request, then guest name.", 24, 14, totals=False)]))
+    miss = (needs("specialcodes") or "").replace("DBA script 03e", "dba_kit\\02_grants_and_views.sql") or None
+    if not miss and not probe.has("SPECIAL_REQUESTS", "SPECIAL_REQUEST", "RESORT"):
+        miss = "needs read access to SPECIAL_REQUESTS (dba_kit\\02_grants_and_views.sql)"
+    rs.append(Report("specialcodes", "Special Request Codes", "Front office - live from OPERA",
+                     "The property's special request codes and descriptions as set up in OPERA, with how many reservations "
+                     "arriving in the next 30 days carry each one.", live=True, missing=miss,
+                     cards=[] if miss else [
+                         card("Special request codes", L.special_codes_sql(probe), {"Arriving in the next 30 days": INT},
+                              "In OPERA's order. Inactive codes stay listed for older reservations.", 24, 10,
+                              totals=False)]))
     miss = needs("workorders")
     wo_from, wo_to = opt("date_from", f"({bd_ora} - 30)"), opt("date_to", bd_ora)
     rs.append(Report("workorders", "Maintenance Work Orders", "Rooms",
@@ -2457,6 +2493,45 @@ FROM b WHERE COALESCE(last12, 0) <> 0 OR COALESCE(prev12, 0) <> 0
 ORDER BY last12 DESC NULLS LAST""", {"Last 12 months": MONEY0, "12 months before": MONEY0, "Change %": PCT1, "Share %": PCT1},
                               "Whole months only. To leave out package allocations: python settings.py extras_exclude_codes "
                               "\"CODE1,CODE2\".", 24, 12)]))
+
+    # 9.2.24: OPERA's Specials Statistics - per special request for the day, month to date and calendar year to date
+    sp_date = (f"(SELECT MAX(business_date) FROM hotel.daily_actuals WHERE business_date <=\n"
+               f"{opt('report_date', 'CURRENT_DATE')}\n)")
+    sp_fmt = {"Rooms": INT, "Persons": INT, "Arrival rooms": INT, "Arrival persons": INT, "No-show rooms": INT,
+              "No-show persons": INT, "Cancelled rooms": INT, "Cancelled persons": INT, "Room revenue": MONEY2,
+              "Food revenue": MONEY2, "Other revenue": MONEY2, "Total revenue": MONEY2, "Average room rate": MONEY2}
+
+    def sp_card(title, start, desc, h):
+        return card(title, f"""WITH d AS (SELECT {sp_date} AS bd),
+x AS (
+  SELECT t.code, MAX(t.description) AS descr, SUM(t.rooms) AS rooms, SUM(t.persons) AS persons,
+         SUM(t.arr_rooms) AS arr_r, SUM(t.arr_persons) AS arr_p, SUM(t.ns_rooms) AS ns_r, SUM(t.ns_persons) AS ns_p,
+         SUM(t.cx_rooms) AS cx_r, SUM(t.cx_persons) AS cx_p,
+         SUM(t.room_revenue) AS rr, SUM(t.food_revenue) AS fr, SUM(t.other_revenue) AS orv
+  FROM reporting.rpt_specials_daily t, d
+  WHERE t.business_date >= {start} AND t.business_date <= d.bd
+  GROUP BY t.code)
+SELECT x.code AS "Special request", x.descr AS "Description", x.rooms AS "Rooms", x.persons AS "Persons",
+       x.arr_r AS "Arrival rooms", x.arr_p AS "Arrival persons", x.ns_r AS "No-show rooms", x.ns_p AS "No-show persons",
+       x.cx_r AS "Cancelled rooms", x.cx_p AS "Cancelled persons",
+       x.rr AS "Room revenue", x.fr AS "Food revenue", x.orv AS "Other revenue", x.rr + x.fr + x.orv AS "Total revenue",
+       ROUND(x.rr / NULLIF(x.rooms, 0), 2) AS "Average room rate"
+FROM x
+WHERE x.rooms <> 0 OR x.arr_r <> 0 OR x.ns_r <> 0 OR x.cx_r <> 0 OR x.rr + x.fr + x.orv <> 0
+ORDER BY x.rooms DESC, x.code""", sp_fmt, desc, 24, h)
+
+    rs.append(Report("specialstats", "Specials Statistics", "Revenue and statistics",
+                     "Night-audit figures for reservations with a special request (anniversary, honeymoon, crib ...): "
+                     "rooms, persons, arrivals, no-shows, cancellations and room, food and other revenue, for the business "
+                     "date (latest if empty), the month to date and the calendar year to date. Same figures as OPERA's "
+                     "Specials Statistics report.", params=[("report_date", "Business date", "date")],
+                     cards=[sp_card("Day", "d.bd", "Rooms = room nights. A reservation with two special requests counts "
+                                    "under each, so the lines can add up to more than the hotel total.", 8),
+                            sp_card("Month to date", "date_trunc('month', d.bd)::date",
+                                    "From the 1st of the month to the business date.", 10),
+                            sp_card("Year to date (calendar year)", "date_trunc('year', d.bd)::date",
+                                    "From 1 January to the business date. Food revenue = OPERA's food and beverage "
+                                    "revenue; other revenue = everything else but room.", 10)]))
 
     cv_cols = """SUM(room_nights) AS "Room nights", SUM(gross_revenue) AS "Gross room revenue",
        ROUND(SUM(gross_revenue) / NULLIF(SUM(room_nights), 0), 2) AS "Gross ADR",

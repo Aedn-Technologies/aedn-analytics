@@ -30,6 +30,7 @@ TABLES = ["RESERVATION_NAME", "RESERVATION_DAILY_ELEMENTS", "RESERVATION_DAILY_E
           "BUSINESSDATE", "V_ANALYTICS_ACCOUNTS", "V_ANALYTICS_GUEST", "FINANCIAL_TRANSACTIONS", "TRX$_CODES", "ROOM",
           "ROOM_REPAIRS", "V_ANALYTICS_BLOCKS", "V_ANALYTICS_BLOCK_DETAIL", "V_ANALYTICS_AR_ACCOUNTS", "AR$_ACCOUNT_TYPES",
           "AR_INVOICE_HEADER", "V_ANALYTICS_RESV_ALERTS", "RESERVATION_COMMENT", "RESERVATION_SPECIAL_REQUESTS",
+          "SPECIAL_REQUESTS",   # 9.2.24: special request codes and descriptions (DBA script 02)
           "GUEST_RSV_TRACES", "GUEST_TRACES", "NAME$PREFERENCES", "V_ANALYTICS_WORK_ORDERS", "ROOM_MAINTENANCE",
           "MAINTANENCE_CODES", "RESERVATION_STAT_DAILY", "RESERVATION_ACTION", "FIN$_TRAN_ACTION", "V_ANALYTICS_USERS",
           # 8.x (DBA scripts 03i and, optional, 03j)
@@ -64,6 +65,33 @@ class Probe:
                         self.cols[t] = cols
                     except Exception:  # noqa: BLE001
                         pass
+            # 9.2.24/9.2.25: the special request codes for the Special Requests filter. OPERA may keep the codes under
+            # another resort or chain code than the property's, so: the property's own codes, then every code used on
+            # this property's reservations, then every code in the table. Inactive codes are kept (older bookings).
+            self.special_codes, self.special_codes_note = [], ""
+            if self.has("SPECIAL_REQUESTS", "SPECIAL_REQUEST"):
+                srq = self.cols["SPECIAL_REQUESTS"]
+                tries = []
+                if "RESORT" in srq:
+                    tries.append(("this property's codes", f"SELECT SPECIAL_REQUEST FROM {S}.SPECIAL_REQUESTS "
+                                                           f"WHERE RESORT = :r", {"r": RESORT}))
+                if self.has("RESERVATION_SPECIAL_REQUESTS", "RESORT", "SPECIAL_REQUEST_ID") and "SPECIAL_REQUEST_ID" in srq:
+                    tries.append(("codes used on this property's reservations",
+                                  f"SELECT sr.SPECIAL_REQUEST FROM {S}.SPECIAL_REQUESTS sr WHERE sr.SPECIAL_REQUEST_ID IN "
+                                  f"(SELECT s.SPECIAL_REQUEST_ID FROM {S}.RESERVATION_SPECIAL_REQUESTS s "
+                                  f"WHERE s.RESORT = :r)", {"r": RESORT}))
+                tries.append(("every code in SPECIAL_REQUESTS", f"SELECT SPECIAL_REQUEST FROM {S}.SPECIAL_REQUESTS", {}))
+                for label, sql, binds in tries:
+                    try:
+                        c.execute(sql, binds)
+                        codes = sorted({str(x[0]).strip().upper() for x in c.fetchall() if x[0] and str(x[0]).strip()})
+                    except Exception as e:  # noqa: BLE001
+                        self.special_codes_note += f"{label}: {str(e).splitlines()[0][:120]}; "
+                        continue
+                    codes = [x for x in codes if re.fullmatch(r"[A-Z0-9_ .&/+-]{1,20}", x)]
+                    if codes:
+                        self.special_codes, self.special_codes_note = codes, f"{len(codes)} codes ({label})"
+                        break
 
     def has(self, table, *columns):
         return table in self.cols and all(col in self.cols[table] for col in columns)
@@ -501,6 +529,126 @@ SELECT g.ROOM AS "Room",
        x.STATUS AS "Status"
 FROM g JOIN notes x ON x.RESV_NAME_ID = g.RESV_NAME_ID
 ORDER BY g.ROOM, g.LAST_N, x.SRC"""
+
+
+# ----------------------------------------------------------------- 9.2.24: special requests
+def specials_available(p: Probe) -> bool:
+    """Reservation special requests and the code table (SPECIAL_REQUESTS, DBA script 02) are both readable."""
+    return (p.has("RESERVATION_SPECIAL_REQUESTS", "RESV_NAME_ID", "SPECIAL_REQUEST_ID")
+            and p.has("SPECIAL_REQUESTS", "SPECIAL_REQUEST_ID", "SPECIAL_REQUEST"))
+
+
+def _room_order(col: str) -> str:
+    """Room numbers in number order (2, 10, 101), then rooms with letters, then no room yet."""
+    return (f"CASE WHEN REGEXP_LIKE({col}, '^[0-9]+$') THEN TO_NUMBER({col}) END NULLS LAST, "
+            f"{col} NULLS LAST")
+
+
+def special_requests_sql(p: Probe, from_line: str, to_line: str, code_line: str, show_line: str) -> str:
+    """OPERA's Special Requests report, live: one line per reservation and special request, ordered by room number,
+    then special request. Lines (each alone on its line, Metabase tag or bind):
+      from_line / to_line - arrival dates (both the business date when empty)
+      code_line           - one special request code, or 'ALL'
+      show_line           - 'ARRIVING IN THE PERIOD' (default) or 'IN HOUSE NOW' (the dates are then not used)
+    Arriving: every status but cancelled, no-show and waitlist. In house: checked in and due out."""
+    last, first, _vip, gjoin, _a, _b, _n = _resv_common(p)
+    srq = p.cols.get("SPECIAL_REQUESTS", {})
+    desc = "sr.DESCRIPTION" if "DESCRIPTION" in srq else "CAST(NULL AS VARCHAR2(80))"
+    ih = "q.SHOW_V LIKE 'IN HOUSE%'"
+    return f"""WITH q AS (
+  SELECT x.BD, x.D_FROM, x.D_TO, x.SHOW_V, x.CODE_V,
+         CASE WHEN x.SHOW_V LIKE 'IN HOUSE%' THEN x.BD - 365 ELSE x.D_FROM END AS A_FROM,
+         CASE WHEN x.SHOW_V LIKE 'IN HOUSE%' THEN x.BD + 1 ELSE x.D_TO + 1 END AS A_TO
+  FROM (SELECT TRUNC({BUSINESS_DATE}) AS BD,
+               TRUNC(
+{from_line}
+               ) AS D_FROM,
+               TRUNC(
+{to_line}
+               ) AS D_TO,
+               UPPER(
+{show_line}
+               ) AS SHOW_V,
+               UPPER(TRIM(
+{code_line}
+               )) AS CODE_V
+        FROM dual) x)
+SELECT * FROM (
+SELECT e.ROOM AS "Room",
+       TRIM({last} || CASE WHEN {first} IS NOT NULL THEN ', ' || {first} END) AS "Guest name",
+       dn.ADULTS AS "Adults",
+       {room_type(p, "e.ROOM_CATEGORY")} AS "Room type",
+       TRUNC(n.BEGIN_DATE) AS "Arrival",
+       TRUNC(n.END_DATE) AS "Departure",
+       sr.SPECIAL_REQUEST AS "Special request",
+       {desc} AS "Description",
+       n.RESV_STATUS AS "Status"
+FROM {S}.RESERVATION_SPECIAL_REQUESTS s
+CROSS JOIN q
+JOIN {S}.SPECIAL_REQUESTS sr ON sr.SPECIAL_REQUEST_ID = s.SPECIAL_REQUEST_ID
+JOIN {S}.RESERVATION_NAME n ON n.RESORT = s.RESORT AND n.RESV_NAME_ID = s.RESV_NAME_ID
+LEFT JOIN {S}.RESERVATION_DAILY_ELEMENT_NAME dn
+  ON dn.RESORT = n.RESORT AND dn.RESV_NAME_ID = n.RESV_NAME_ID
+ AND dn.RESERVATION_DATE = CASE WHEN {ih}
+                                THEN GREATEST(TRUNC(n.BEGIN_DATE), LEAST(q.BD, TRUNC(n.END_DATE) - 1))
+                                ELSE TRUNC(n.BEGIN_DATE) END
+LEFT JOIN {S}.RESERVATION_DAILY_ELEMENTS e
+  ON e.RESORT = dn.RESORT AND e.RESV_DAILY_EL_SEQ = dn.RESV_DAILY_EL_SEQ AND e.RESERVATION_DATE = dn.RESERVATION_DATE
+{gjoin}
+WHERE s.RESORT = {PROP}
+  AND n.RESORT = {PROP}
+  AND {_arr_col(p)} >= q.A_FROM AND {_arr_col(p)} < q.A_TO
+  AND ((    {ih} AND n.RESV_STATUS IN ('CHECKED IN', 'DUE OUT'))
+       OR (NOT {ih} AND n.RESV_STATUS NOT IN ('CANCELLED', 'NO SHOW', 'WAITLIST')))
+  AND (q.CODE_V = 'ALL' OR UPPER(sr.SPECIAL_REQUEST) = q.CODE_V)
+) z
+ORDER BY {_room_order('z."Room"')}, z."Special request", 2"""
+
+
+def special_requests_summary_sql(p: Probe, from_line: str, to_line: str, code_line: str, show_line: str) -> str:
+    """Count per special request for the same selection: reservations and adults (OPERA's SUM AD), most first."""
+    full = special_requests_sql(p, from_line, to_line, code_line, show_line).rsplit("ORDER BY", 1)[0]
+    head, body = full.split("\nSELECT * FROM (\n", 1)      # the WITH block stays at the top (plain Oracle 12.2)
+    body = body.rstrip()[:-len(") z")]                         # the inner list without its outer wrapper
+    return f"""{head}
+SELECT y."Special request", MAX(y."Description") AS "Description", COUNT(*) AS "Reservations",
+       SUM(NVL(y."Adults", 0)) AS "Adults"
+FROM (
+{body}
+) y
+GROUP BY y."Special request"
+ORDER BY 3 DESC, 1"""
+
+
+def special_codes_sql(p: Probe) -> str:
+    """The property's special request codes, with how many reservations arriving in the next 30 days carry each."""
+    srq = p.cols.get("SPECIAL_REQUESTS", {})
+    col = lambda c, cast="VARCHAR2(80)": f"sr.{c}" if c in srq else f"CAST(NULL AS {cast})"  # noqa: E731
+    status = (f"CASE WHEN sr.INACTIVE_DATE IS NULL THEN 'Active' ELSE 'Inactive since ' "
+              f"|| TO_CHAR(sr.INACTIVE_DATE, 'DD Mon YYYY') END") if "INACTIVE_DATE" in srq else "'Active'"
+    amen = (f"CASE WHEN sr.AMENITY_YN = 'Y' THEN 'Yes' ELSE 'No' END" if "AMENITY_YN" in srq
+            else "CAST(NULL AS VARCHAR2(3))")
+    booked = (f"""(SELECT COUNT(*) FROM {S}.RESERVATION_SPECIAL_REQUESTS s
+         JOIN {S}.RESERVATION_NAME n ON n.RESORT = s.RESORT AND n.RESV_NAME_ID = s.RESV_NAME_ID
+        WHERE s.SPECIAL_REQUEST_ID = sr.SPECIAL_REQUEST_ID AND s.RESORT = {PROP}
+          AND {_arr_col(p)} >= TRUNC({BUSINESS_DATE}) AND {_arr_col(p)} < TRUNC({BUSINESS_DATE}) + 31
+          AND n.RESV_STATUS NOT IN ('CANCELLED', 'NO SHOW', 'WAITLIST'))"""
+              if p.has("RESERVATION_SPECIAL_REQUESTS", "SPECIAL_REQUEST_ID") and "RESERVATION_NAME" in p.cols
+              else "CAST(NULL AS NUMBER)")
+    order = "NVL(sr.ORDER_BY, 9999), " if "ORDER_BY" in srq else ""
+    # the property's codes, or any code used on its reservations (OPERA may file codes under a chain code)
+    used = (f"sr.SPECIAL_REQUEST_ID IN (SELECT s2.SPECIAL_REQUEST_ID FROM {S}.RESERVATION_SPECIAL_REQUESTS s2 "
+            f"WHERE s2.RESORT = {PROP})" if p.has("RESERVATION_SPECIAL_REQUESTS", "SPECIAL_REQUEST_ID") else None)
+    own = f"sr.RESORT = {PROP}" if "RESORT" in srq else None
+    where = " OR ".join(f"({x})" for x in (own, used) if x) or "1 = 1"
+    return f"""SELECT sr.SPECIAL_REQUEST AS "Code",
+       {col("DESCRIPTION")} AS "Description",
+       {status} AS "Status",
+       {amen} AS "Amenity",
+       {booked} AS "Arriving in the next 30 days"
+FROM {S}.SPECIAL_REQUESTS sr
+WHERE {where}
+ORDER BY {order}sr.SPECIAL_REQUEST"""
 
 
 def work_orders_sql(p: Probe, open_only: bool, from_line: str = "", to_line: str = "") -> str:
@@ -2406,6 +2554,9 @@ NEEDS = {
     "blocks": ["V_ANALYTICS_BLOCKS", "V_ANALYTICS_BLOCK_DETAIL"],
     "araging": ["AR_INVOICE_HEADER", "V_ANALYTICS_AR_ACCOUNTS", "BUSINESSDATE"],
     "notes": ["RESERVATION_NAME", "RESERVATION_DAILY_ELEMENTS", "RESERVATION_DAILY_ELEMENT_NAME", "BUSINESSDATE"],
+    "specials": ["RESERVATION_SPECIAL_REQUESTS", "SPECIAL_REQUESTS", "RESERVATION_NAME", "RESERVATION_DAILY_ELEMENTS",
+                 "RESERVATION_DAILY_ELEMENT_NAME", "BUSINESSDATE"],
+    "specialcodes": ["SPECIAL_REQUESTS", "BUSINESSDATE"],
     "workorders": ["V_ANALYTICS_WORK_ORDERS", "BUSINESSDATE"],
     "changes": ["RESERVATION_ACTION", "RESERVATION_NAME", "BUSINESSDATE"],
     "maintenance": ["ROOM_REPAIRS", "ROOM"],
