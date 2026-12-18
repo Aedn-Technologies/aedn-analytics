@@ -1,6 +1,6 @@
 """Product name (Aedn Analytics - dashboards and reports for OPERA PMS, by Aedn Technologies), version and credit - one place, shown subtly on every report, the menu and the Control Panel."""
 APP = "Aedn Analytics"
-VERSION = "9.2.23"   # one number everywhere: reports, Control Panel, wizard, Setup.exe (build.ps1 reads it; a push of this file builds the release)
+VERSION = "9.2.23"   # one number everywhere: reports, Control Panel, wizard, Setup.exe (build.ps1 reads it; a push of this file builds the release, also a rebuild)
 CREDIT = "Developed by Tyrone Whittingham · Aedn Technologies"
 FOOTER = f"{APP} v{VERSION} · {CREDIT}"
 PALE = "#A9B2BC"   # light grey: visible when looked for, never competing with the figures
