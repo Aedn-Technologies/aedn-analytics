@@ -1,0 +1,24 @@
+name: Something is not working
+description: A report, page, load or setup step that fails or shows wrong figures
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**Please do not paste guest names, passwords or figures you may not share.**"
+  - type: input
+    id: version
+    attributes: { label: Version, description: "Shown in the Control Panel footer, e.g. 9.1.0" }
+    validations: { required: true }
+  - type: input
+    id: where
+    attributes: { label: "Where", description: "Report name, setup step, Control Panel button or Print portal page" }
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: "What you did, what you expected, what you saw. Paste the error message." }
+    validations: { required: true }
+  - type: dropdown
+    id: opera
+    attributes:
+      label: Oracle version of the OPERA database
+      options: ["11.2", "12.1", "12.2", "18c / 19c", "Not sure"]

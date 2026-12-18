@@ -1,0 +1,17 @@
+# local settings and secrets - never commit
+config/
+*.env
+.env*
+secrets.dat
+# build output and downloads
+installer/runtimes/
+installer/wheels/
+installer/testkit/
+installer/Output/
+tests/last_result.txt
+tests/last_failure.log
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/

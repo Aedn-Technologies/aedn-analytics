@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aedn Analytics - Admin Guide and Architecture</title><style>
+:root{color-scheme:light;--ink:#0a2540;--soft:#4b5d73;--line:#dce5ef;--card:#f4f8fc;--sea:#0a2540;--pink:#c2185b}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,Arial,sans-serif;background:#fff}
+header{background:var(--sea);color:#fff;padding:28px max(5vw,16px)}header h1{margin:0 0 4px;font-weight:400;font-size:30px}
+header p{margin:0;color:#cfe6f7}main{max-width:980px;margin:0 auto;padding:24px max(4vw,16px) 60px}
+h2{font-size:20px;margin:30px 0 8px;border-bottom:2px solid var(--line);padding-bottom:4px}h3{font-size:16px;margin:18px 0 6px}
+table{border-collapse:collapse;width:100%;margin:8px 0 14px;font-size:14px}th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:var(--card)}code{background:#eaf2fa;padding:1px 4px;border-radius:4px;font-size:13px}pre{background:#eaf2fa;padding:10px 12px;border-radius:6px;overflow-x:auto;font-size:13px}
+.meta{color:var(--soft);font-size:13px}.note{border-left:4px solid var(--pink);background:#fff5f8;padding:8px 12px;margin:10px 0}
+footer{color:#9aa6b2;font-size:12px;text-align:center;margin-top:40px}
+@media print{header{background:#fff;color:var(--ink);border-bottom:2px solid var(--ink)}header p{color:var(--soft)}a{color:inherit}}
+
+svg text{font-family:"Segoe UI",Arial,sans-serif}
+</style></head><body>
+<header><h1>Admin Guide and Architecture</h1><p>Aedn Analytics v9.2.21 · for the systems administrator</p></header>
+<main>
+<p class="meta">OPERA PMS 5.6.x.x on-premises, verified on 5.6.19.x (Oracle 12.2) · OPERA Cloud not supported · Analytics folder C:\OperaAnalytics · Metabase folder C:\Metabase. The user manual (docs\manual.html) covers reading and printing reports; this guide covers running the system.</p>
+
+<h2>0. Installing v9 (Setup.exe and the setup wizard)</h2>
+<p class="note"><b>Name.</b> From 9.1.0 the product is called <b>Aedn Analytics</b> (formerly OPERA Analytics). Technical names did not
+change, so existing installs and scripts keep working: the folder <code>C:\OperaAnalytics</code>, the scheduled tasks
+<i>OPERA Analytics - ETL / - Backup / - HTTPS / - Executive report</i>, <i>OPERA Analytics Metabase</i> and
+<i>OPERA Analytics Print Portal</i>, the firewall rules, the Metabase connection <i>OPERA Analytics</i>, the databases,
+and in OPERA the account <code>OPERA_ANALYTICS_RO</code> and the <code>V_ANALYTICS_*</code> views.</p>
+<ol>
+<li>Read <code>docs\BEFORE_YOU_INSTALL.txt</code>: server 4 cores / 16 GB / 100 GB free (200 GB recommended), administrator rights, OPERA host, port and service, the read-only account from the DBA kit, and the OPERA licence confirmation.</li>
+<li>Software (all inside Setup.exe, nothing to install first, no internet on the server): PostgreSQL 16 with pgAdmin 4; Python 3.12 64-bit with oracledb, psycopg, python-dotenv, openpyxl, reportlab, matplotlib, pywin32; Eclipse Temurin Java 21 runtime; Metabase (open source, v0.65.7.2 in the published installer); Caddy 2 (HTTPS); Oracle JDBC driver ojdbc8 19.x; Oracle Instant Client 19 only for Oracle 11.2. Ports: server to OPERA 1521; staff PCs to server 443 and 8443 (HTTPS), 3000 and 8095 (same without HTTPS); 5432 and 8099 this server only. Building Setup.exe yourself: Inno Setup 6 and Python 3.12 on a Windows 10/11 PC with internet (installer\README_BUILD.md).</li>
+<li>Upgrade from 8.x: before each warehouse SQL file runs, tables made by the older version get the columns this version uses (scripts\schema_catchup.py; columns are only added, never dropped or changed). Step 4 also gives Metabase's database and its tables to the account Metabase signs in with (metabase_app).</li>
+<li>Run <b>Aedn_Analytics_Setup_9.2.21.exe</b> as administrator. Tick the four licence confirmations, choose the PostgreSQL administrator password (not asked when the server already has PostgreSQL: any version found is used, never a second one installed). The page <i>What Setup will do</i> lists what is already on the server with its version: anything the same or newer is kept, only an older one is updated. Setup installs PostgreSQL 16, Python 3.12, Java 21, Metabase and the HTTPS server, then opens the setup wizard. On an existing installation it upgrades in place: settings kept, passwords moved from <code>.env</code> into the encrypted store.</li>
+<li>The wizard (<code>http://127.0.0.1:8099</code>, this server only; Start menu &gt; Aedn Analytics &gt; Setup wizard) runs 14 steps in order. Each shows green, amber or red; red must be fixed, amber needs a reason typed in. It can be closed and reopened; it resumes where it stopped.
+<table><tr><th>Stage</th><th>What it does and checks</th></tr>
+<tr><td>1 Licences and pre-flight</td><td>Licence boxes; CPU, memory, disk, administrator, pending restart, ports, OPERA reachable; 64-bit Windows, Windows region (Oracle refuses some regions with ORA-12705, e.g. English (Jamaica): Metabase is started with English (US) settings, so this is handled) and User Account Control</td></tr>
+<tr><td>2 Runtimes</td><td>Python, PostgreSQL, Java, HTTPS server, Python libraries</td></tr>
+<tr><td>3 Organisation</td><td>Organisation and product name, colour; logo chosen with <b>Browse</b> (PNG or JPG, up to 2 MB), saved as C:\OperaAnalytics\branding\logo.png (recommended 600 x 150 px PNG, transparent background) and shown top-right on printed reports and in the Print portal header (Metabase's own logo can only be changed in its paid editions)</td></tr>
+<tr><td>4 Analytics database</td><td>Creates opera_analytics and metabase_app_db and the accounts (passwords generated and stored encrypted); proves the reports account cannot write. <b>Upgrade safety net:</b> when the databases already exist (upgrade, reinstall), both are backed up and test-restored into <code>backups\pre-upgrade</code> (or the backup folder) <i>before</i> anything is changed; if that fails, nothing is changed</td></tr>
+<tr><td>5 OPERA link</td><td>Connects read-only; shows the Oracle version; refuses an account that can change OPERA; required tables; Oracle files needed for that version</td></tr>
+<tr><td>6 Properties</td><td>Lists the OPERA properties; pick one, several or all; name, fiscal year (start month - June for Jamaican businesses - and naming: FY2026/27 or FY2027; an upgrade keeps the year already set), currency, <b>rooms to sell</b> (suggested from OPERA's room list; every occupancy figure divides by it), time zone, holiday countries per property</td></tr>
+<tr><td>7 History and size</td><td>How far back to load (default everything); estimated size, growth per year and backups against free disk</td></tr>
+<tr><td>8 First data load</td><td>Shows every setting the load will use (organisation, databases, OPERA, properties, rooms to sell, history, size) with links to change them, and needs one tick (<i>These settings are right</i>) before it starts. Loads every property in the background; compares one month OPERA against the warehouse</td></tr>
+<tr><td>9 Metabase</td><td>First-run set-up, API key, connection, reports and dashboard per property. If staff sign in with Windows (LDAP) accounts, give the administrator an e-mail that is not anyone's domain address (e.g. metabase.admin@yourhotel.com): an LDAP login with the same e-mail takes over the local administrator</td></tr>
+<tr><td>10 Services</td><td>Metabase and Print portal at startup; ETL every 15 minutes; nightly backup</td></tr>
+<tr><td>11 HTTPS</td><td>Dashboards at https://&lt;server&gt;/, Print portal at https://&lt;server&gt;:8443/; certificate file and <i>Trust this server.cmd</i> in config\trust for staff PCs</td></tr>
+<tr><td>12 Backup</td><td>Backup location, copies and time; registers the nightly backup (first one that night). Tick <i>Make a backup now</i> for a backup and test restore during setup. A folder on C: is accepted with a warning.</td></tr>
+<tr><td>13 Alerts</td><td>Mail server and recipients; sends a test alert</td></tr>
+<tr><td>14 Acceptance</td><td>Outcome checks, each proving a result: (1) last night's occupancy and revenue on the dashboard, per property; (2) every report this OPERA supports built in Metabase (76 at Example Bay Resort: 41 warehouse, 35 live); (3) a live report (in-house) runs from OPERA through Metabase and returns rows; (4) the Print portal answers and prints a test PDF (deleted again); (5) group reconciliation reads OPERA, per property; (6) the latest load succeeded in the last hour. Any red = <b>NOT ACCEPTED</b> on the acceptance PDF (reports folder). Run the same checks any time: <code>python scripts\acceptance_checks.py</code></td></tr>
+</table>
+<p class="note"><b>Needs re-check:</b> when a finished step is changed (for example rooms to sell in step 6, history in step 7, HTTPS in step 11), the later steps that use it turn amber with <i>Needs re-check: step N was changed</i>. Press the button on each to confirm it still works; step 14 is always among them.</p></li>
+<li>Problems: <i>Download a support bundle</i> at the bottom of any wizard page: settings, wizard state, load and build progress, the last 25 logs, Metabase and HTTPS logs, the load history (audit.etl_runs), scheduled task states and the outcome checks. Passwords, keys and tokens are removed; no guest data. <i>Start over</i> (same place) checks every step again from step 1, keeping what was typed in. The wizard asks for administrator rights each time it opens (desktop icon <b>Aedn Analytics Setup</b>). The Control Panel keeps its own desktop icon <b>Aedn Analytics</b> (Setup and wizard step 10 put both icons on every user's desktop; <code>scripts\create_shortcut.ps1</code> recreates them).</li>
+<li>Repair: run Setup.exe again - it reinstalls the program files over the existing install and keeps settings, passwords and data.</li>
+<li>Uninstall (Windows Settings &gt; Apps, or Start menu): shows what will be removed; <b>Keep the data</b> is ticked by default. It removes the program, scheduled tasks, running processes, firewall rules, the HTTPS certificate and C:\Metabase. Unticking <i>Keep the data</i> makes a final backup, then drops the databases and deletes settings, logs and reports; PostgreSQL, Python and Java can also be removed (unticked by default). Backups are always kept; OPERA is never touched; a removal log goes to the TEMP folder. Building Setup.exe: <code>installer\README_BUILD.md</code>.</li>
+</ol>
+
+<h2>1. Architecture</h2>
+<svg viewBox="0 0 940 300" width="100%" role="img" aria-label="Data flow: OPERA Oracle database read-only, to extract scripts, to PostgreSQL warehouse, to Metabase and the Print portal, to staff browsers and PDFs">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#4b5d73"/></marker></defs>
+<g stroke="#0a2540" stroke-width="1.5" fill="#f4f8fc">
+<rect x="10" y="40" width="170" height="90" rx="10"/><rect x="230" y="40" width="170" height="90" rx="10"/>
+<rect x="450" y="40" width="190" height="90" rx="10"/><rect x="700" y="20" width="230" height="70" rx="10"/>
+<rect x="700" y="110" width="230" height="70" rx="10"/><rect x="450" y="200" width="190" height="80" rx="10"/>
+<rect x="700" y="210" width="230" height="70" rx="10"/></g>
+<g fill="#0a2540" font-size="14" text-anchor="middle">
+<text x="95" y="72" font-weight="700">OPERA (Oracle)</text><text x="95" y="94" font-size="12">OPERA server</text><text x="95" y="112" font-size="12">read-only account</text>
+<text x="315" y="72" font-weight="700">Extract scripts</text><text x="315" y="94" font-size="12">run_etl.py, every 15 min</text><text x="315" y="112" font-size="12">full load 06:00</text>
+<text x="545" y="72" font-weight="700">PostgreSQL</text><text x="545" y="94" font-size="12">opera_analytics (warehouse)</text><text x="545" y="112" font-size="12">no guest names</text>
+<text x="815" y="50" font-weight="700">Metabase  :3000</text><text x="815" y="72" font-size="12">dashboard + Reports menu</text>
+<text x="815" y="140" font-weight="700">Print portal  :8095</text><text x="815" y="162" font-size="12">PDFs, Metabase login</text>
+<text x="545" y="232" font-weight="700">Live reports</text><text x="545" y="252" font-size="12">read OPERA when opened</text><text x="545" y="268" font-size="12">guest names never stored</text>
+<text x="815" y="240" font-weight="700">Staff browsers / PDFs</text><text x="815" y="262" font-size="12">office network only</text></g>
+<g stroke="#4b5d73" stroke-width="1.6" fill="none" marker-end="url(#a)">
+<path d="M180 85H228"/><path d="M400 85H448"/><path d="M640 70L698 55"/><path d="M640 100L698 140"/>
+<path d="M95 130V240H448"/><path d="M640 240L698 200" /><path d="M815 90V108"/><path d="M815 180V208"/></g>
+</svg>
+<p>Data moves one way: OPERA is only read. Warehouse figures feed the dashboard and most reports. Live reports (guest lists, rooming, cancellations, Changes Log...) read OPERA through Metabase's read-only connection at the moment they are opened or printed.</p>
+
+<h2>2. Addresses, ports and databases</h2>
+<table><tr><th>Item</th><th>Where</th></tr>
+<tr><td>Metabase (dashboard, reports, admin)</td><td>http://Opera-Analytics-01:3000</td></tr>
+<tr><td>Reports menu</td><td>http://Opera-Analytics-01:3000/dashboard/141</td></tr>
+<tr><td>Print portal</td><td>http://Opera-Analytics-01:8095 (firewall: TCP 8095, Domain/Private profiles)</td></tr>
+<tr><td>Warehouse database</td><td>PostgreSQL, database <code>opera_analytics</code> (settings in .env)</td></tr>
+<tr><td>Metabase's own database</td><td>PostgreSQL, database <code>metabase_app_db</code>, role <code>metabase_app</code></td></tr>
+<tr><td>OPERA</td><td>Oracle, read-only account (settings in .env); grants applied by the DBA with dba_kit\02_grants_and_views.sql (checked by dba_kit\03_verify.sql)</td></tr>
+</table>
+
+<h2>3. Folders</h2>
+<table><tr><th>Folder</th><th>Contents</th></tr>
+<tr><td>C:\OperaAnalytics\scripts</td><td>All programs (Python) and the Control Panel</td></tr>
+<tr><td>C:\OperaAnalytics\config</td><td>Administrators and SYSTEM only: settings.json (organisation, properties), .env (settings), secrets.dat (v9: passwords, encrypted), setup_state.json, Caddyfile, trust\, report_access.json, currency.txt, budget.csv</td></tr>
+<tr><td>C:\OperaAnalytics\sql</td><td>Warehouse SQL and the DBA grant scripts</td></tr>
+<tr><td>C:\OperaAnalytics\logs</td><td>Daily logs per program, portal_audit.csv</td></tr>
+<tr><td>C:\OperaAnalytics\exports</td><td>Scan results, check files, access reviews</td></tr>
+<tr><td>C:\OperaAnalytics\reports</td><td>printed (30 days), frontdesk (guest names, 7 days), flash, executive packs</td></tr>
+<tr><td>C:\Metabase</td><td>metabase.jar, plugins\ojdbc8.jar, start-metabase.bat (v9: no password inside; it runs scripts\metabase_launch.py)</td></tr>
+<tr><td>C:\OperaAnalytics\branding</td><td>v9: logo.png / logo.jpg chosen in the setup wizard (step 3); included in the nightly settings backup</td></tr>
+<tr><td>C:\OperaAnalytics\Prerequisites</td><td>v9: Oracle JDBC driver and Instant Client, with README.txt stating which database versions they cover</td></tr>
+</table>
+
+<h2>4. Background tasks</h2>
+<table><tr><th>Windows scheduled task</th><th>When</th><th>What</th></tr>
+<tr><td>OPERA Analytics Metabase</td><td>At startup (SYSTEM)</td><td>Runs Metabase. Control: <code>metabase_service.ps1 status|start|stop|restart</code> or Control Panel.</td></tr>
+<tr><td>OPERA Analytics Print Portal</td><td>At startup, 2 min after Metabase</td><td>Runs the Print portal. Restart: <code>Stop-ScheduledTask</code> / <code>Start-ScheduledTask -TaskName "OPERA Analytics Print Portal"</code>.</td></tr>
+<tr><td>OPERA Analytics - ETL</td><td>Every 15 minutes</td><td>run_etl.py: follows the refresh settings; full daily load at 06:00 (live flash, last 7 nights of OPERA statistics, forecast, checks, year headers).</td></tr>
+<tr><td>OPERA Analytics - Executive report</td><td>1st of the month, 07:30</td><td>Executive pack PDF for the previous month.</td></tr>
+</table>
+
+<h2>5. Applying an update</h2>
+<ol>
+<li>Copy the new files over C:\OperaAnalytics (keep config\.env as it is).</li>
+<li>If the release notes mention new OPERA grants, send the updated dba_kit\02_grants_and_views.sql to the DBA and wait for it to be applied.</li>
+<li>Control Panel (Run as administrator) &gt; <b>Apply update</b>: pauses the ETL task, <b>backs up both databases and test-restores them</b> (<code>backups\pre-update</code>; the update stops if this fails - <code>python apply_update.py --no-backup</code> skips it), runs build_forecast.py, extract_key_events.py and build_reports.py, then turns the ETL task back on. Or in an admin PowerShell: <code>python apply_update.py</code>. Then, if needed:
+<pre>cd C:\OperaAnalytics\scripts
+python build_dashboard.py         # Executive Dashboard
+Stop-ScheduledTask -TaskName "OPERA Analytics Print Portal"; Start-ScheduledTask -TaskName "OPERA Analytics Print Portal"</pre></li>
+<li>Open the Reports menu and the dashboard; print one report from the portal.</li>
+</ol>
+
+<h2>6. Backups</h2>
+<p class="note">The scheduled task <b>OPERA Analytics - Backup</b> runs <code>backup.py</code> nightly (time, location and copies set in wizard step 12): opera_analytics and metabase_app_db dumps plus the settings without passwords. <code>python backup.py --test-restore</code> proves a backup restores. Manual commands:</p>
+<pre>pg_dump -Fc -U postgres -d opera_analytics  -f D:\Backups\opera_analytics_%DATE:~-4%%DATE:~4,2%%DATE:~7,2%.dump
+pg_dump -Fc -U postgres -d metabase_app_db  -f D:\Backups\metabase_app_db_%DATE:~-4%%DATE:~4,2%%DATE:~7,2%.dump
+copy C:\OperaAnalytics\config\.env D:\Backups\  (keep this copy as protected as the original)</pre>
+<p>Safety copies before an upgrade or update: <code>python backup.py --test-restore --tag pre-upgrade</code> (3 kept, in a sub-folder of the backup folder, never rotated away by the nightly copies). The test restore now checks Metabase's database too (users, reports, dashboards).</p>
+<p>Restore (into empty databases): <code>pg_restore -U postgres -d opera_analytics --clean &lt;file&gt;</code>. Stop Metabase before restoring metabase_app_db.</p>
+
+<h2>7. Troubleshooting</h2>
+<table><tr><th>Symptom</th><th>Cause and fix</th></tr>
+<tr><td>A script seems to hang with no output</td><td>A hidden prompt (no MB_API_KEY) or the console paused by a click (QuickEdit). Press Enter / Esc; add MB_API_KEY to .env.</td></tr>
+<tr><td>"No module" or file-not-found errors</td><td>Wrong folder, or the Python libraries are missing: <code>cd C:\OperaAnalytics\scripts</code>; run Setup.exe again (Repair)</td></tr>
+<tr><td>Links in Metabase go to localhost</td><td>Metabase Admin &gt; Settings &gt; General &gt; Site URL = <code>Opera-Analytics-01:3000</code> (host and port only, no http://).</td></tr>
+<tr><td>Metabase not answering / portal says "Metabase is not answering"</td><td><code>metabase_service.ps1 status</code>, then <code>restart</code>. Never run start-metabase.bat in a window you might close.</td></tr>
+<tr><td>Manager Flash: set up the revenue lines</td><td>The flash groups OPERA's revenue codes into lines. A new install has a generic layout; map each revenue code once in the warehouse, e.g. <code>INSERT INTO hotel.flash_revenue_map VALUES ('6204', 'Spa');</code> (the line name must exist in <code>hotel.flash_layout</code>). Refund and paid-out codes go on <code>'Refunds &amp; paid-outs (not revenue)'</code>. Report <b>Flash Revenue Check by Code</b> (Finance) lists what is not mapped. Updates never change the layout or the mapping. To keep your own layout as a file (e.g. for a reinstall), put it in <code>config\property\flash.sql</code>: it runs after every warehouse update.</td></tr>
+<tr><td>An update takes a long time</td><td>Use Control Panel &gt; <b>Apply update - only what changed (faster)</b>. It compares the program files with the last update and runs only the steps they need; it runs the full update the first time, or when a core file (settings, common) changed. A new or changed file in config\property is noticed too. The full <b>Apply update</b> always rebuilds everything.</td></tr>
+<tr><td>Dashboards do not show far enough ahead</td><td>Bookings are copied and shown <code>future_days</code> nights ahead (default 730 = two years). To change it: <code>UPDATE hotel.forecast_settings SET value = '1095' WHERE setting = 'future_days';</code> in the warehouse, then Control Panel &gt; Refresh now. The forecast line itself covers <code>max_lead_days</code> (190); beyond that the charts show what is on the books.</td></tr>
+<tr><td>Repeat Guests - Direct, Full Rate leaves out (or keeps) the wrong rate codes</td><td>A stay is left out when its rate code or rate description matches <code>MILITARY</code> or a TA code (e.g. ...-TA). Set <code>DIRECT_REPEAT_EXCLUDE_RATES</code> in <code>config\.env</code> to your own pattern (a regular expression, e.g. <code>MILITARY|GOV|STAFF|(^|[^A-Z0-9])TA([^A-Z0-9]|$)</code>), then Control Panel &gt; Rebuild the dashboard.</td></tr>
+<tr><td>https:// links do not load, but http://&lt;server&gt;:3000 and :8095 do</td><td>The HTTPS server stopped. Control Panel &gt; <b>Restart HTTPS</b> (as administrator); the 15-minute refresh also restarts it. Cause, if it keeps stopping: <code>logs\https.log</code>. The wizard's finished page shows the direct addresses while HTTPS is down.</td></tr>
+<tr><td>Staff PCs reach the server by IP but not by name</td><td>The PCs cannot look up the server name (network DNS). Use the full name (e.g. server.yourdomain) or the IP address shown on the wizard's finished page, and ask the network administrator to add the name to DNS. The HTTPS certificate already covers the short name, full name and IP.</td></tr>
+<tr><td>A live report says "needs read access to ..."</td><td>The DBA grant script for it has not been applied. Send dba_kit\02_grants_and_views.sql to the DBA (it re-applies every grant safely), then dba_kit\03_verify.sql.</td></tr>
+<tr><td>"permission denied" in PostgreSQL</td><td>The script is using a role without rights on that schema; run as the warehouse owner set in .env.</td></tr>
+<tr><td>Duplicate key on flash tables</td><td>Two builds ran at once; a lock prevents damage, so just run it again.</td></tr>
+<tr><td>Manager Flash line shows "No live source yet"</td><td>Expected for % Beds Occupied until OPERA's bed set-up gives a matching figure; the XML import still fills it.</td></tr>
+<tr><td>User names show as "User 1234"</td><td>View V_ANALYTICS_USERS missing or not granted (script 03h).</td></tr>
+<tr><td>Print reports page in Metabase is blank</td><td><code>python check_print_page.py --fix</code> (adds the portal to Metabase's allowed iframe hosts and points the links at the portal).</td></tr>
+<tr><td>Room Keys Log empty or missing a field</td><td>Keys come from OPERA's activity log (RESERVATION_ACTION, KEY CREATE / DUPLICATE / MODIFY / MOVED, Visionline VCT). Control Panel &gt; Check room key wording shows what is picked out (words masked).</td></tr>
+<tr><td>Print portal: someone cannot see a report</td><td>Their Metabase group lacks View on that collection; fix in Admin &gt; Permissions. The portal follows straight away.</td></tr>
+</table>
+
+<h2>Report sources</h2>
+<ul>
+<li>Live from OPERA: Rooming List, Cancellation and No-show Lists, Trial Balance, Cashier Report, Night Audit Close, Comp &amp; House Use Stays, Attendant Sheets, Room Upgrade Log, Birthdays (03j, or OPERA's Birthday report file - see below), Top Repeat Guests, Repeat Guests - Direct, Full Rate, Accompanying Guests - Staying, OPERA User Accounts (03k). DBA scripts 03i, 03j, 03k.</li>
+<li>Warehouse: Repeat Guests, Accompanying Guests, Net Rate (reporting.v_stat_nightly), Room Keys Log (staging.opera_key_events via reporting.v_key_events, collection Security and systems).</li>
+<li>Metabase reads only the hotel and reporting schemas; statement_timeout 5 min on metabase_user. Warehouse refreshes use DELETE, not TRUNCATE, so open dashboards never block them.</li>
+</ul>
+
+<h2>Outlook and operations reports</h2>
+<ul>
+<li>Live from OPERA (existing access): Groups In House, Revenue Integrity Checks, Rate Overrides and Discounts, Credits and Vouchers, Block Cut-off Watch; visit number on Arrivals.</li>
+<li>Warehouse, pre-computed by <code>reporting.refresh_v86_tables()</code> during the daily refresh: Business Outlook (rpt_outlook_fy, rpt_outlook_metrics, rpt_outlook_trend, rpt_outlook_signals) and Daily Pickup (rpt_pickup_daily).</li>
+<li>Settings: card_fee_percent, signal_min_nights, signal_min_change_pct (<code>python settings.py &lt;name&gt; &lt;value&gt;</code>).</li>
+</ul>
+
+<h2>Rate codes - set-up</h2>
+<ol>
+<li>DBA, as SYSDBA on the OPERA server (SHOW USER = SYS first): <code>dba_kit\02_grants_and_views.sql</code> grants SELECT on RATE_SET (seasons and their prices: AMOUNT_1 = 1 adult, AMOUNT_2 = 2 adults ...). Then <code>the matching script in the DBA kit (dba_kit)</code> grants the rate classes and categories, the rate restrictions (tables holding RESTRICTION_DATE) and finds the table that links seasons to room types (here RATE_SET_ROOM_CATEGORIES); then <code>the matching script in the DBA kit (dba_kit)</code> grants the restriction tables (names containing RESTRICT, with RESORT) and lists their columns in C:\Temp\check_03o.txt; on this OPERA the restrictions are in RESERVATION_RESTRICTIONS (no guest data), granted with RESTRICTION_CODES by <code>the matching script in the DBA kit (dba_kit)</code>. Restriction days DAY1-DAY7 are read as Sunday to Saturday (this OPERA has no RATE_DETAIL; the script picks the table by its RATE_SET_ID and ROOM_TYPE columns, never reservation or profile tables) and grants SELECT on it. Outputs C:\Temp\check_03m.txt and check_03n.txt (names and counts only).</li>
+<li>Apply update. <code>extract_rates.py</code> copies rate codes, seasons and prices into staging.opera_rate_codes / _sets / _details (every readable column as JSON, seasons ending in the last 400 days and later) and runs every night with the refresh. Before the DBA grant it copies the codes only.</li>
+<li>Control Panel &gt; Check data for the newest reports: lists the OPERA column names copied, so the reports can be matched if this OPERA names them differently - send the file back.</li>
+</ol>
+<p><b>Morning outlook PDF</b> (morning_pack.py, run by run_etl.py once a day after the night-audit load): settings <code>morning_pack_reports</code> (report keys, default occforecast,fcchanges,fcmix; empty = off), <code>morning_pack_folder</code> (empty = reports\morning; a UNC path such as \\server\share\Outlook works if the service account can write there), <code>morning_pack_keep_days</code> (60). Guest-name lists are never included. Joined with pypdf; without it the PDFs are saved side by side. Control Panel: "Print the morning outlook now". Forecast Changes compares with hotel.forecast_snapshot (one saved each night since the forecast was installed); for a date with none saved, on the books is rebuilt from booking history with reporting.pace_as_of() and the forecast then is left empty; Forecast by Market and Room Type uses reporting.pace_mix_as_of() (bookings held now vs 52 weeks ago).</p>
+<p><b>Cancellations</b> (reporting.v_cancellation_bookings, v_cancellation_impact, v_cancellation_reasons): one row per cancelled or no-show booking from staging.opera_reservations (RESERVATION_NAME status, CANCELLATION_DATE and CANCELLATION_REASON_CODE; accompanying guests left out), by arrival month. Outcome in this order: placeholder room type, duplicate (DUPLT), block cancelled by OXI (BLK_CNCL), rebooked (same profile has a live booking within 7 days of the dates), else lost - by agent (RECAP, phone / e-mail) or online / other. Codes, descriptions and how each is counted are in hotel.cancel_reason_map (a new OPERA code shows as online / other until added). Revenue comes from the nightly rows where OPERA kept them. Apply update reloads the reservation records (extract_guest_history.py); the daily load keeps them current. To check a month against OPERA: <code>python check_cancellations.py --month 2026-10</code> (counts only).</p>
+<p><b>Tax Collected</b> (v9.1, live_reports.tax_*): FINANCIAL_TRANSACTIONS for OPERA's tax transaction codes, package wrapper rows left out. Tax codes = TRX$_CODES groups (TC_GROUP) where at least half of the code names contain TAX, GCT, VAT, GST or LEVY; set TAX_TRX_GROUPS=80,81 in .env to choose the groups instead, then Build the Reports menu. The trial-balance check compares TRIAL_BALANCE.REVENUE for the same codes by month. OPERA's own Total Tax Collected reads FOLIO$_TAX tax buckets, which stay 0 where tax is posted as transaction codes (EBR).</p>
+<p><b>Logins per workstation</b> (v9.1): view V_ANALYTICS_LOGINS (DBA kit 02, optional) on OPERA's APP_LOGIN_LOG - APP_USER_ID, STATION_ID, LAST_LOGGED_TIME, LAST_LOGGED_RESORT, LOGGED_TERMINALS; no session ids. Shown in OPERA User Accounts once the view exists (re-run DBA kit 02, then Build the Reports menu).</p>
+<p><b>Birthdays from OPERA's Birthday report</b> (v9.1, load_birthdays.py): when OPERA encrypts birth dates (NAME.BIRTH_DATE empty, NAME.BIRTH_DATE_STR filled) the read-only account cannot decode them - OPERA decodes only for its own users. Staff save OPERA's Birthday report (PR_BIRTHDAY, XML, View Unmasked Birth Date) and upload it in the Print portal (/birthdays; Metabase admins and groups that open the Birthdays report) or the Control Panel, or OPERA's scheduler saves it to C:\OperaAnalytics\imports\birthdays (share that folder only with the account OPERA writes from; run_etl.py loads it every 15 minutes). Kept: hotel.guest_birthdays (name_id, birth_mmdd, suspect, first_seen, last_seen) - no names, no year. Files are deleted after loading; unreadable files go to imports\birthdays\rejected and are deleted after 7 days. The list travels inside the Birthdays card's SQL between /*BDAY_SRC*/ markers (Metabase cannot join OPERA to the warehouse); with MB_API_KEY set the card is updated at once, otherwise at the next Reports menu build. The Print portal always uses the latest list. Profiles seen in a file in the last 400 days are used.</p>
+<p><b>Guest loyalty</b> (reporting.rpt_guest_visits, rpt_guest_profiles, v_guest_loyalty, v_guest_loyalty_profiles; rebuilt by reporting.refresh_guest_loyalty() at the end of extract_guest_history.py): completed stays from staging.opera_reservations; person = staging.opera_person_map (profiles matched inside OPERA on surname, first word of the first name and birthday MMDD from V_ANALYTICS_GUEST and V_ANALYTICS_BIRTHDAYS - only profile numbers are stored; without those views each profile stands alone); visits = reservations merged when the arrival is at most one day after the guest's earlier departure; complimentary / house-use (night-audit statistics) and placeholder room types left out; country, market, agent, room type and revenue from staging.opera_reservation_stat_daily, else the nightly booking rows. Active = last departure within 24 months. Possible Duplicate Profiles (live) lists the same matches with names for merging in OPERA.</p>
+<p><b>Events and holidays</b> (hotel.events): Jamaica public holidays, US holiday weekends and the festive season for 2026-2028 are inserted once (setting <code>events_seeded</code>; delete it to insert them again). Staff keep the list in the Print portal - Events page: Metabase admins and anyone who can open the Forecast Changes report. Every add and delete is written to hotel.finance_entry_log (area events).</p>
+<p><b>Occupancy Forecast</b> and <b>Weekly Occupancy Sheet</b> (same figures, the hotel sheet layout) run on the warehouse: reporting.v_occ_nights (from hotel.v_room_nights, refreshed every 15 minutes), reporting.v_ooo_daily (out of order, next 90 nights), reporting.v_block_nights and v_groups_by_night (staging.opera_blocks / opera_block_nights, copied by extract_blocks.py from V_ANALYTICS_BLOCKS and V_ANALYTICS_BLOCK_DETAIL at every refresh - no new grants). Rooms in hotel = total rooms on the last closed night. Day use, pseudo room types and cancelled, no-show, waitlist and prospect reservations are not counted. Compare a week with OPERA's Future Occupancy report after installing.</p>
+<p><b>Payments by Method</b> runs on the warehouse: reporting.v_payments_daily = staging.opera_fin_daily (FT_BD totals per code, loaded each night by extract_finance.py) for FC codes, received = credits less debits, deposit transfers / internal / discount-allowed codes and codes ending in I left out.</p>
+<p><b>Room type labels</b>: OPERA stores room types as numbers; reports show the label from RESORT_ROOM_CATEGORY (live) or staging.opera_room_types (warehouse, function reporting.room_label).</p>
+<p><b>Print sets</b> are stored in <code>config\print_sets.json</code> on the server (never in an update zip; back it up with the config folder). Owners and Metabase administrators can change or delete a set; access is checked per report at print time. With <code>pypdf</code> (Apply update installs it if the server can reach PyPI) a set prints as one PDF with a contents page; without it the portal sends a .zip of the PDFs. Room type filters on Rate Code Performance and Booking Pace use <code>reporting.rpt_rate_code_perf.room_type</code> and <code>reporting.pace_as_of_rt()</code> (labels from staging.opera_room_types).</p>
+<p>Seasons switched off in OPERA (RATES_ACTIVE_YN = N or an inactive date) are left out of the prices. Rate restrictions come from RESERVATION_RESTRICTIONS (no guest data), named as on OPERA's Restrictions screen; days DAY1-DAY7 are Sunday to Saturday.</p>
+
+<h2>Forecast and quote settings</h2>
+<ul>
+<li>sql\16_pg_v88_operations.sql (applied by Apply update): tables rpt_ops_forecast, rpt_extras_monthly, rpt_channel_value, rebuilt by <code>reporting.refresh_v88_tables()</code> after each night-audit refresh.</li>
+<li><code>python settings.py ops_forecast_days 90</code> - days ahead in Guest Forecast for Operations.</li>
+<li><code>python settings.py extras_exclude_codes "CODE1,CODE2"</code> - transaction codes that are package allocations, not extras (ask Finance which).</li>
+<li><code>python settings.py net_rate_code_pattern "%NET%"</code> - rate codes already net of commission.</li>
+<li>Channel Value uses commission lines (status Confirmed or Paid) and <b>verified</b> commission rules from the Print portal; nothing is guessed.</li>
+</ul>
+
+<h2>Report permissions</h2>
+<p>Full list per group and per report: <a href="roles_and_access.html">Roles and access</a> (also in the Print portal for administrators). Metabase &gt; Admin settings &gt; Permissions &gt; <b>Collections</b> tab. Create the groups first (Admin settings &gt; People &gt; Groups). On each folder answer Yes for sub-collections, except on the Reports menu folder.</p>
+<table><tr><th>Collection</th><th>Give View to</th></tr>
+<tr><td>Example Bay Resort Reports (Reports menu)</td><td>every group - answer No for sub-collections</td></tr>
+<tr><td>Example Bay Resort Reports / Revenue and performance</td><td>leadership, managers, finance, revenue, sales, marketing</td></tr>
+<tr><td>Example Bay Resort Reports / Operations</td><td>leadership, managers, revenue, front office, housekeeping, engineering</td></tr>
+<tr><td>Example Bay Resort Reports / Front office - guest names</td><td>front office, reservations, housekeeping, sales, auditors, managers</td></tr>
+<tr><td>Example Bay Resort Reports / Finance</td><td>finance and accounting, revenue manager, managers</td></tr>
+<tr><td>Example Bay Resort Reports / Security and systems</td><td>FOM, security, IT, GM</td></tr>
+<tr><td>Example Bay Resort Analytics (Executive Dashboard)</td><td>leadership, managers, finance director, revenue, FOM, sales, marketing</td></tr>
+<tr><td>Finance controls</td><td>per gate: reconcile, verify, commission</td></tr></table>
+<p>Data tab: every group View data = Can view on <i>OPERA Analytics</i> (the warehouse connection keeps this name) and <i>OPERA Live (read-only)</i>, Create queries = No. Set <b>All Users</b> to No access on every collection above: Metabase adds up all of a person's groups. The Print portal follows these settings.</p>
+
+<h2>Group reconciliation and commission - set-up</h2>
+<ol>
+<li>DBA applies <code>dba_kit\02_grants_and_views.sql</code> (GROUP_STAT_DAILY, RATE_HEADER, deposit schedule, wider V_ANALYTICS_BLOCKS).</li>
+<li>Control Panel &gt; Apply update (creates the hotel.group_recon_reviews, commission_rules, commission_statements and finance_entry_log tables and the reports).</li>
+<li>Metabase &gt; Admin &gt; Permissions &gt; Collections &gt; <b>Finance controls</b>: give View on <i>Gate - Reconcile groups</i>, <i>Gate - Verify reconciliations</i> and <i>Gate - Commission accounting</i> to the right groups (e.g. Finance reconciles and keeps commission, Managers verify). Metabase admins can always do all three; nobody can verify their own entry.</li>
+<li>Check how postings are classed: Control Panel &gt; Check group and TA rate data. If needed: <code>python settings.py recon_payment_types FC</code> and <code>python settings.py recon_ar_codes &lt;codes&gt;</code>.</li>
+<li>How far back: every refresh reads blocks staying from 45 days ago to 14 days ahead; once a week (and on the first refresh after an update) also the older blocks back to <code>recon_lookback_days</code> (default 365). Change with <code>python settings.py recon_lookback_days 365</code> / <code>recon_year_refresh_days 7</code>. <i>Refresh all from OPERA now</i> reads the dates chosen on the page, within the same limit.</li>
+<li>Verify a few groups against OPERA's folios with Finance before relying on the report.</li>
+</ol>
+
+<h2>8. Housekeeping</h2>
+<ul>
+<li>Daily (automatic, after the 06:00 load): housekeeping.py removes room key events older than 395 days and log files older than 90 days, deletes old Metabase logs and archives the portal audit log by year. Change with <code>python settings.py key_log_keep_days 365</code> / <code>log_keep_days</code>; run now from the Control Panel, "Clear old history and logs...".</li>
+<li>Control Panel task output is saved as <code>logs\control_panel_&lt;date&gt;_&lt;time&gt;_&lt;task&gt;.log</code> and listed on the What ran tab; removed with the other logs after log_keep_days.</li>
+<li>Quarterly: access review (python access_review.py).</li>
+<li>Monthly: look through logs\ for ERROR lines; archive old logs.</li>
+<li>Yearly: review the Data and Security Policy.</li>
+</ul>
+<footer>Aedn Analytics 9.2.21 · Admin Guide and Architecture</footer>
+</main></body></html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aedn Analytics - Data and Security Policy</title><style>
+:root{color-scheme:light;--ink:#0a2540;--soft:#4b5d73;--line:#dce5ef;--card:#f4f8fc;--sea:#0a2540;--pink:#c2185b}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,Arial,sans-serif;background:#fff}
+header{background:var(--sea);color:#fff;padding:28px max(5vw,16px)}header h1{margin:0 0 4px;font-weight:400;font-size:30px}
+header p{margin:0;color:#cfe6f7}main{max-width:980px;margin:0 auto;padding:24px max(4vw,16px) 60px}
+h2{font-size:20px;margin:30px 0 8px;border-bottom:2px solid var(--line);padding-bottom:4px}h3{font-size:16px;margin:18px 0 6px}
+table{border-collapse:collapse;width:100%;margin:8px 0 14px;font-size:14px}th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:var(--card)}code{background:#eaf2fa;padding:1px 4px;border-radius:4px;font-size:13px}pre{background:#eaf2fa;padding:10px 12px;border-radius:6px;overflow-x:auto;font-size:13px}
+.meta{color:var(--soft);font-size:13px}.note{border-left:4px solid var(--pink);background:#fff5f8;padding:8px 12px;margin:10px 0}
+footer{color:#9aa6b2;font-size:12px;text-align:center;margin-top:40px}
+@media print{header{background:#fff;color:var(--ink);border-bottom:2px solid var(--ink)}header p{color:var(--soft)}a{color:inherit}}
+</style></head><body>
+<header><h1>Data and Security Policy</h1><p>Aedn Analytics v9.2.21 · Example Bay Resort (resort EBR)</p></header>
+<main>
+<p class="meta">Applies to: the analytics server (Opera-Analytics-01), its PostgreSQL warehouse, Metabase, the Print portal and every PDF they produce. Owner: the systems administrator. Review: yearly, and whenever a new data source is added.</p>
+
+<h2>1. Access to OPERA</h2>
+<ul>
+<li>Aedn Analytics reads OPERA with one Oracle account that can only <b>SELECT</b> (read). It cannot insert, change or delete anything in OPERA.</li>
+<li>Read access is granted table by table by the hotel's DBA, using the reviewed scripts in <code>sql\02</code> to <code>sql\03i</code> (<code>03j</code>, birthdays as month and day only, is optional and needs management approval). Housekeeping staff are read through a view without phone numbers. The analytics account never holds DBA rights.</li>
+<li>Names of OPERA users are read through the view <code>V_ANALYTICS_USERS</code>, which exposes the user number and login name only, never passwords.</li>
+<li>No NetSuite or other outside system is connected.</li>
+</ul>
+
+<h2>2. What is never stored</h2>
+<table><tr><th>Data</th><th>Rule</th></tr>
+<tr><td>Payment card numbers and expiry dates</td><td>Never read, never stored.</td></tr>
+<tr><td>Guest names</td><td>Never stored in the warehouse. Shown live from OPERA on screen and in printed lists only.</td></tr>
+<tr><td>Birth dates</td><td>Never stored. Birthdays appear as a count in the Manager Flash. The Birthdays list shows day and month only, live.</td></tr>
+<tr><td>Membership numbers, addresses, phone numbers, e-mail addresses</td><td>Never stored.</td></tr>
+<tr><td>Rate codes and prices</td><td>Copied from OPERA's rate tables (codes, seasons, prices, commission settings) and the approved rate sheets. No guest data. Rate codes are commercial information: reports in <i>Revenue and performance</i>.</td></tr>
+<tr><td>Room key entries</td><td>OPERA's description text is never stored. Only when, room, key type, number of keys, encoder, valid-until, OPERA login and workstation are kept (Room Keys Log, collection Security and systems).</td></tr>
+<tr><td>Finance entries</td><td>Group reconciliation reviews, commission rules and commission lines are entered in the Print portal and kept in Analytics only (never written to OPERA), with the person's login and time; a second person verifies; nothing is deleted. Commission lines hold booking references, travel-agency names and amounts - no guest names.</td></tr>
+<tr><td>Guest identity in the warehouse</td><td>OPERA's anonymous profile number (NAME_ID) only, used for repeat-guest counts.</td></tr>
+</table>
+
+<h2>3. Who sees what</h2>
+<ul>
+<li>Access is controlled in Metabase by group and by collection, grouped by sensitivity: <i>Revenue and performance</i> and <i>Operations</i> (figures only), <i>Front office - guest names</i>, <i>Finance</i>, <i>Security and systems</i>, plus <i>Finance controls</i> for the portal gates. Reports with guest names sit in <i>Front office - guest names</i> and run on the connection <i>OPERA Live (read-only)</i>. Only groups that need guest details are given access. The approved list of groups and what each may open is in <i>Roles and access</i> (docs\roles_and_access.html); <i>All Users</i> has no access to these collections.</li>
+<li>The Print portal uses the same Metabase login and shows each person only the reports their Metabase groups can open. It checks again at the moment of printing.</li>
+<li>Access is reviewed every quarter (see the Access Review document).</li>
+</ul>
+
+<h2>4. Passwords and keys</h2>
+<ul>
+<li>The Oracle, PostgreSQL, Metabase and mail passwords and the Metabase API key are kept in <code>C:\OperaAnalytics\config\secrets.dat</code>, encrypted by Windows (DPAPI, machine scope) in a folder only Administrators and SYSTEM can open. <code>.env</code> holds settings only; an upgrade from an older install moves the passwords out of it.</li>
+<li>Passwords and guest data are never sent by e-mail or chat, and never written into scripts, logs or reports.</li>
+<li>The Metabase API key (<code>MB_API_KEY</code>) is used only by the build scripts on the server.</li>
+<li>Backups and support bundles never contain these passwords; after a restore on a new server the setup wizard asks for them again.</li>
+</ul>
+
+<h2>5. Retention</h2>
+<table><tr><th>Item</th><th>Kept for</th></tr>
+<tr><td>Warehouse figures (no guest names)</td><td>Kept for history (needed for year-on-year comparisons). No automatic deletion.</td></tr>
+<tr><td>Printed PDFs with guest names (<code>reports\frontdesk</code>)</td><td>7 days, then deleted automatically.</td></tr>
+<tr><td>Other printed PDFs (<code>reports\printed</code>)</td><td>30 days (setting <code>PRINT_KEEP_DAYS</code>), then deleted automatically.</td></tr>
+<tr><td>Paper copies with guest names</td><td>Destroy after use (printed on each page).</td></tr>
+<tr><td>Logs (<code>logs\</code>) and the portal audit log</td><td>Kept; reviewed and archived by the administrator.</td></tr>
+</table>
+
+<h2>6. What is logged</h2>
+<ul>
+<li><b>Print portal audit</b> (<code>logs\portal_audit.csv</code>): time, user, report, filters, result, for every print, including each report printed from a print set. Print sets (<code>config\print_sets.json</code>) hold report names and filter values only - no guest data - and access is checked again for every report each time a set is printed.</li>
+<li><b>Changes Log report</b>: OPERA's own record of reservation changes and financial corrections, by user.</li>
+<li><b>Nightly and 15-minute loads</b> (<code>logs\run_etl_*.log</code>): every extract and build, with errors.</li>
+<li><b>Metabase</b>: logins and report views in Metabase's own activity records.</li>
+<li><b>Finance entries</b> (<code>hotel.finance_entry_log</code>): every review, verification, commission rule and line, payment mark, by whom and when.</li>
+<li><b>Control Panel tasks</b> (<code>logs\control_panel_*.log</code> and the What ran tab): who ran what on the server, when, and the result.</li>
+</ul>
+
+<h2>7. Interfaces and payments</h2>
+<p>Aedn Analytics does not write to OPERA, does not send data to OXI, and does not handle card payments. Any future write or payment function would go only through Oracle's licensed interfaces (OXI or OHIP, and OPI with a certified payment provider).</p>
+
+<h2>8. Incidents</h2>
+<p>If a report, PDF or file with guest data is sent to the wrong person or lost: tell the systems administrator and the General Manager the same day, delete the copies, and record what happened and when.</p>
+<footer>Aedn Analytics v9.2.21 · Data and Security Policy</footer>
+</main></body></html>

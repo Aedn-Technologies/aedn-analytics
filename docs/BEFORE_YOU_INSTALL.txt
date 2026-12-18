@@ -1,0 +1,44 @@
+Before you install Aedn Analytics
+==================================
+
+Aedn Analytics is for OPERA PMS on-premises (OPERA 5, with its Oracle database on your own servers).
+For OPERA PMS 5.6.x.x on-premises; verified on OPERA PMS 5.6.19.x with Oracle Database 12.2. OPERA Cloud (OHIP) is not supported: it gives no
+access to the database.
+
+Aedn Analytics is free to use and is provided as is, without warranty of any kind; you use it at your own risk
+(GNU AGPL-3.0, sections 15 and 16). Paid installation and support are available separately.
+
+Have these ready (the setup wizard checks each one and will not go on until it passes):
+
+1. A server: Windows Server 2019/2022/2025 or Windows 10/11, 64-bit.
+   Minimum 4 CPU cores, 16 GB memory, 100 GB free disk (200 GB recommended). Not the OPERA database server.
+2. Administrator rights on that server, and no pending Windows restart.
+3. The OPERA database details from your DBA: host, port, service name.
+4. A read-only Oracle account for Aedn Analytics, created by the DBA with the DBA kit (dba_kit folder,
+   README_DBA.txt: three scripts, about 10 minutes; 03_verify.sql must end with RESULT: PASS).
+   The wizard confirms again that the account cannot change OPERA.
+5. Written confirmation that read-only access to the OPERA database is allowed under your OPERA licence and
+   support terms (from Oracle or your OPERA support provider).
+6. The firewall open from this server to the OPERA database port (usually 1521).
+7. A backup location on another disk or a network share.
+8. A mail server account for alerts (optional but recommended).
+
+Software: nothing to install beforehand. Setup.exe contains everything and needs no internet:
+   PostgreSQL 16 (warehouse and Metabase's own database; includes pgAdmin 4 for administrators). If the server
+   already has PostgreSQL (any version), Setup uses it and installs no second one; several properties need 15 or later.
+   Anything already installed is kept unless it is older than the version in Setup; Setup shows what it found first.
+   Python 3.12, 64-bit, with its libraries (oracledb, psycopg, python-dotenv, openpyxl, reportlab, matplotlib, pywin32)
+   Eclipse Temurin Java 21 runtime (for Metabase)
+   Metabase, open source (dashboards and the Reports menu; v0.65.7.2 in the published installer)
+   Caddy 2 (HTTPS for the dashboards and the Print portal)
+   Oracle JDBC driver (ojdbc8, 19.x) for Metabase's connection to OPERA
+   Oracle Instant Client is needed only for an OPERA database on Oracle 11.2.
+Ports: from this server to OPERA, the Oracle listener (usually 1521). Staff PCs to this server: 443 (dashboards,
+HTTPS), 8443 (Print portal, HTTPS); 3000 and 8095 are the same services without HTTPS. PostgreSQL (5432) and the
+setup wizard (8099) are for this server only.
+To build Setup.exe yourself instead of downloading it: a Windows 10/11 PC with internet, Inno Setup 6 and
+Python 3.12 (installer\build.ps1 installs both if missing); see installer\README_BUILD.md.
+
+Setup installs the software above, then opens the setup wizard in your browser.
+The wizard can be closed and opened again at any time (Start menu > Aedn Analytics > Setup wizard); it resumes
+where it stopped.

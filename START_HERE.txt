@@ -1,0 +1,27 @@
+Aedn Analytics v9.2.2 - start here
+=================================
+
+This folder is the complete v9 package. Setup.exe is built from it once, on any Windows PC with internet.
+
+A. BUILD Setup.exe (build PC, about 20-30 minutes the first time)
+   1. Delete the old C:\BUILD\OperaAnalytics_v9 folder, or keep only its installer\runtimes and installer\wheels
+      subfolders to skip the downloads.
+   2. Extract this package to C:\BUILD so you have C:\BUILD\OperaAnalytics_v9\START_HERE.txt
+   3. PowerShell as administrator:
+        cd C:\BUILD\OperaAnalytics_v9
+        powershell -ExecutionPolicy Bypass -File installer\build.ps1 -MetabaseVersion v0.56.9
+   4. Result: C:\BUILD\OperaAnalytics_v9\installer\Output\Aedn_Analytics_Setup_9.2.2.exe
+
+B. INSTALL (test server)
+   1. Close any setup wizard window still open.
+   2. Right-click Aedn_Analytics_Setup_9.2.2.exe > Run as administrator. Over an earlier test install it simply
+      replaces every program file (settings and data stay). Keep "Desktop icons" ticked.
+   3. Finish with "Start the setup wizard now" ticked; answer Yes when Windows asks for administrator rights.
+   4. For a completely fresh run of the wizard: click "Start over" at the bottom of any wizard page.
+   5. Work through the 14 steps. Reopen any time from the desktop icon "Aedn Analytics Setup".
+
+C. FOR THE OPERA DBA (before step 5 of the wizard)
+   dba_kit\README_DBA.txt - three scripts, about 10 minutes; 03_verify.sql must end with RESULT: PASS.
+
+Help: the wizard's "Download a support bundle" link (no passwords or guest data).
+Manuals: docs\admin_guide.html (section 0: installing v9).

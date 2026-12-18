@@ -1,0 +1,286 @@
+Aedn Analytics - release notes (formerly OPERA Analytics)
+==============================================================================
+One version number everywhere: scripts\version.py (reports, Control Panel, setup wizard footer, Setup.exe name).
+
+9.2.21  (18 Dec 2026)
+ * Setup wizard, report build (Metabase step): the progress bar now counts and names what is being built, live:
+   "Reports menu and reports - Report 12 of 76: Arrivals today", then "Executive Dashboard - Chart 37 of 91:
+   Occupancy by fiscal year" (the chart total is known from the previous build). The bar moves with every report,
+   shows the time on the current part, and the page opens the result by itself when the build ends. Builds run by
+   Apply update are unchanged.
+
+9.2.20  (18 Dec 2026)
+ * Setup wizard, Backup step: setup no longer makes and test-restores a backup unless "Make a backup now" is ticked;
+   the step registers the nightly backup at the chosen time and the first one runs that night. A folder on the C:
+   drive is accepted with a warning (change it in this step any time).
+ * Fix (upgrade from 8.x): objects the older version made under another account (the property's 8.9 made
+   administration.refresh_settings and its schema as postgres) are handed to the loader account opera_etl in step 4,
+   which owns everything in a new install. The backup failed with "permission denied for sequence
+   refresh_settings_setting_id_seq", and loads into such tables would fail the same way.
+ * Backups run as the PostgreSQL administrator whenever its password is stored (the wizard stores it), so they can read
+   every object.
+ * Tested: a warehouse with a schema, table, sequence, view and function made by postgres - before: the loader
+   account's backup fails; after: it works and the loader can write; a second run changes nothing.
+
+9.2.19  (17 Dec 2026)
+ * Fix (found in the property's support bundle): a Metabase restart by the setup wizard could leave Metabase stopped.
+   Windows ignores "start the task" while the task still shows as running, so Metabase was stopped and never started
+   again. The wizard now waits until the task has stopped, starts it, and starts it once more if Java does not appear.
+ * Fix (same bundle): on an upgrade, step 4 sets a new password for the reports account (metabase_user), but
+   Metabase's 'OPERA Analytics' connection kept the old one, so the warehouse reports failed with "password
+   authentication failed for user metabase_user". The Metabase step now gives that connection the current password.
+
+9.2.18  (17 Dec 2026)
+ * Fix: setup wizard, Metabase step: "did not load the Oracle driver" although it was loaded. The step read Metabase's
+   driver list without signing in, and Metabase lists its drivers only to a signed-in caller; this is also why Metabase
+   was restarted again and again earlier. It now reads the list with the build key, and also counts an Oracle
+   connection Metabase already serves. Tested: driver listed only when signed in, Oracle connection working, and
+   driver really missing (amber).
+ * Fix: setup wizard, step 1: Windows Server 2019 showed amber ("2019Server"). Windows is now checked by its build
+   number: Windows 10 1809 / Server 2019 (build 17763) and later are green.
+
+9.2.17  (17 Dec 2026)
+ * Fix: setup wizard, HTTPS step: "HTTPS check failed: HTTP Error 502: Bad Gateway" while Metabase was restarting.
+   A 502/503/504 means the HTTPS server and its certificate work and only Metabase behind it is still starting; the
+   step now waits for Metabase (progress bar) and finishes by itself.
+
+9.2.16  (17 Dec 2026)
+ * Fix: setup wizard, HTTPS step: it restarted Metabase and at once tried to set Metabase's address ("Metabase Site
+   URL not set ... actively refused") and to update the menu links while Metabase was still starting. The step now
+   waits for Metabase with the live progress bar, then finishes by itself: address set, links updated.
+
+9.2.15  (17 Dec 2026)
+ * Fix: setup wizard, Metabase step, upgrade: "Unexpected error: Metabase said (401): Unauthenticated" when Metabase
+   no longer accepted the build key kept from the older version. The step now says so and, with a Metabase
+   administrator's e-mail and password typed on the step, makes a new key and saves it encrypted (the account is not
+   changed). Tested with simulated answers: no sign-in typed, wrong password, right password, and the next check.
+
+9.2.14  (17 Dec 2026)
+ * Fix: setup wizard, step 4 (9.2.13): handing Metabase's tables to metabase_app waited without end while Metabase
+   was running and using them. The step now stops Metabase first (the Metabase step starts it again), changes
+   nothing when there is nothing to change, and never waits more than a minute: if the tables are still in use it says
+   so. Tested with a table held open by another session (stops after the limit), free (changed) and done (nothing).
+ * Setup wizard, Metabase step: when Metabase does not answer at all 4 minutes after a start, the step is checked
+   again by itself, which shows why it stopped (from Metabase's log) instead of waiting on "Starting Java...".
+
+9.2.13  (17 Dec 2026)
+ * Setup wizard, Metabase step: restarts Metabase at most once to load the Oracle driver. If the driver still does not
+   load, the step says so with the lines from Metabase's log and carries on (warehouse reports are not affected)
+   instead of restarting again and again.
+ * Setup wizard, step 4, upgrade: Metabase's own database and every table in it now belong to the account Metabase
+   signs in with (metabase_app), also when an older install made them under another account.
+ * Checked with simulated Metabase answers: driver loaded, driver missing (one restart, then the reason), Metabase up
+   with an error, Metabase down; and the ownership change on a database made under another account (run twice).
+
+9.2.12  (17 Dec 2026)
+ * Fix: setup wizard, Metabase step: when Metabase was up but its settings check failed, the step said "Metabase is
+   starting" again and again (with 9.2.11 the progress bar finished and the step started over). It now shows the
+   error Metabase gave.
+
+9.2.11  (17 Dec 2026)
+ * Fix: the setup wizard's Metabase progress bar (9.2.10) did not move - a quote in its script stopped it. Checked
+   with simulated start-up states: stage, percentage, time and the automatic re-check when Metabase is up.
+
+9.2.10  (17 Dec 2026)
+ * Setup wizard, Metabase step: while Metabase starts, a live progress bar shows the stage (starting Java, loading),
+   Metabase's own start-up percentage and the time so far. When Metabase is up the step is checked again by itself;
+   no more "press the button again in a minute".
+
+9.2.9  (17 Dec 2026)
+ * Control Panel > Metabase > Start or Restart: a progress window shows the stage (stopping, starting Java, loading),
+   Metabase's own start-up percentage and the time so far, and closes when Metabase is up (until now only a
+   moving bar for 1-3 minutes).
+
+9.2.8  (17 Dec 2026)
+ * Upgrade from 8.x: tables made by the older version are brought up to date before each warehouse SQL file runs.
+   Every column the new version uses that an existing table lacks is added (same type and default; nothing dropped or
+   changed, data kept). The setup wizard stopped at step 4 with 'column "note" of relation "refresh_settings" does not
+   exist' (8.x made that table without it). Apply update prints the columns it added.
+
+9.2.7  (17 Dec 2026)
+ * Setup wizard, step 4, on an upgrade from 8.x: the safety backup runs as the PostgreSQL administrator (postgres),
+   whose password the step has just checked. It used the program's own account (opera_etl), whose password from the
+   old .env may not match PostgreSQL, and stopped with "password authentication failed for user opera_etl". After the
+   backup the step sets that account's password from the encrypted store, as before.
+
+9.2.6  (17 Dec 2026)
+ * Setup never replaces software that is already on the server unless it is older than the version in Setup. It reads
+   what is installed (PostgreSQL, Python, Java, Metabase, the HTTPS server) and shows it on a new page, "What Setup
+   will do", with the version found and whether it is kept or updated. PostgreSQL already present (any version) is
+   never changed. Metabase or the HTTPS server is stopped only while an older copy is replaced, then started again
+   (Setup stopped at "metabase.jar is being used by another process" even when the version was the same).
+ * Uninstall offers to remove only the runtimes Setup installed itself; one that was already there is left alone.
+ * Unattended install: /VERYSILENT /CONFIRMLICENCES=1 states the four licence confirmations.
+ * Group reconciliation: blocks are read back a year (recon_lookback_days, default 365), so a group that left months
+   ago with a balance still shows. The last 45 days are read at every refresh as before, the older blocks once a week
+   and on the first refresh after this update. Refresh all from OPERA now reads the dates chosen on the page (it read
+   only the last 45 days).
+
+9.2.5  (17 Dec 2026)
+ * Setup: a server that already has PostgreSQL of any version (for example 17) uses it. Setup looked only for
+   PostgreSQL 16 and offered to install a second, empty one with a new administrator password; the PostgreSQL
+   component now says it is skipped when any PostgreSQL is found.
+ * Uninstall (remove runtimes): stops the PostgreSQL service under Setup's own service name too.
+
+9.2.4  (17 Dec 2026)
+ * Repeat Guests - Direct, Full Rate and Top Repeat Guests: sorted by stays (most first), then by last and first name;
+   guests with the same number of stays were in no clear order.
+
+9.2.3  (16 Dec 2026)
+ * Apply update - only what changed: also notices a new or changed property file in config\property (for example the
+   property's own Manager Flash layout) and applies it; until now only the full Apply update did.
+ * Install test: the throw-away PostgreSQL keeps its connection file in its own folder (it failed on Linux machines
+   where the system folder is not writable). No change for the property.
+
+9.2.2  (16 Dec 2026)
+ * Manager Flash: an update keeps the property's flash layout and revenue-code mapping as they are (the layout was
+   rebuilt from the program on every update). A new install starts with a generic layout (Room Revenue, Upselling,
+   Food & Beverage, Spa, Gift Shop, Tours & Activities, Telephone & Internet, Laundry, Other Income, Taxes, Other
+   revenue) and maps its own codes (admin guide). A property's own layout can be kept in config\property\*.sql,
+   applied after every warehouse update; an optional note for the flash PDF in config\flash_note.txt.
+ * Credits and vouchers: loyalty 'bucks' codes are found by the word BUCK in the code description.
+
+9.2.1  (16 Dec 2026)
+ * Repeat Guests - Direct, Full Rate: much faster on a large OPERA (it timed out after 4.5 minutes). The excluded rate
+   codes come from the rate-code list once instead of a pattern test on every night; each big table is read once,
+   only for the candidate guests' stays; posting accounts are checked on the final list only.
+ * Fix: 'Flash revenue lines do not add up to OPERA Total Revenue' was raised for every refund. OPERA's Total Revenue
+   includes the refund codes (revenue type in OPERA), which the flash shows apart as 'Refunds & paid-outs (not
+   revenue)'; the check now adds that line back. Old messages for this clear on the next refresh.
+ * New report Flash Revenue Check by Code (Finance): when the flash revenue lines do not add up to OPERA's Total
+   Revenue, it shows the difference and every revenue code that causes it (left out as non-revenue, mapped to a line
+   the flash does not have, or not mapped). The discrepancy message now points to it (it pointed to 'Other revenue',
+   which is already counted) and shows the amounts with 2 decimals. 76 reports (41 warehouse, 35 live).
+ * New: Control Panel > Apply update - only what changed (faster): compares the program files with the last update and
+   runs only the steps they need (e.g. just the Reports menu for a report change; the warehouse, reports and
+   dashboard for a SQL change). Runs the full update when unsure: first use, or a core file (settings, common)
+   changed. No safety backup when the warehouse is not touched. Every update (full or not) records the files.
+ * New: Executive dashboard > Occupancy: first row = the whole From / To period as one figure - paid occupancy, total
+   occupancy, total incl. forecast, and the nights covered (room nights / rooms available, not an average of daily
+   percentages); a table compares with the same dates last year in percentage points. No dates = fiscal year to
+   date. New table 'Occupancy by fiscal year': every fiscal year as one line (actuals; the current year adds on the
+   books). Less empty space at the top of the tab.
+ * New: Print portal > What's new: this list of changes, newest first, read from the installed release notes.
+
+9.2.0  (16 Dec 2026)
+ * New live report: Repeat Guests - Direct, Full Rate (Front office - guest names). Counts only direct, full-rate
+   stays: a stay is left out when any night was complimentary or house use, had a discount, had a travel agent
+   profile, or used a rate code whose code or description says MILITARY or is a TA code (e.g. ...-TA). Vouchers do not
+   disqualify a stay; online travel sites count as direct. Other stays of the same guest still count. The rule is
+   printed with the report. DIRECT_REPEAT_EXCLUDE_RATES (.env) replaces the rate-code pattern. 75 reports (35 live).
+ * Print portal tabs and Reports menu sections regrouped by what staff do: Daily packs, Front desk, Guests & loyalty
+   (all repeat-guest reports together), Revenue & forecast, Rates, Groups & partners, Finance, Rooms & housekeeping,
+   Monthly, Security & audit. Who may open a report is unchanged (folders and permissions are separate).
+ * Fix: new reports did not appear in the Print portal after Apply update until the portal was restarted. Apply update
+   now restarts it, and the portal reloads the report list whenever the reports are rebuilt.
+ * Fix: dashboards stopped at 12 months ahead (in December 2026 nothing after December 2027 showed). Bookings were
+   copied, and the forecast table filled, only 365 days ahead. Now two years ahead, set by future_days in
+   hotel.forecast_settings (730). The forecast itself still covers max_lead_days (190); further out shows on the books.
+ * Administrators see, under the Print portal tabs, any report that is not available and why (not built yet, missing
+   OPERA access, or the Reports menu built by an older version). The Reports build also lists them by name.
+
+9.1.0  (7 Dec 2026)
+------------------------------------------------------------------------------
+ * Stated plainly in the README, Before you install, the overview and the product slides: free to use, provided as
+   is, without warranty (GNU AGPL-3.0 sections 15 and 16). New: docs\Aedn_Analytics_Product_Overview.pdf (11 slides).
+ * Printed reports: column headings wrap only between words (no more "Confirmatio / n"); widths are measured in
+   the real fonts, numbers and dates stay on one line, long names wrap instead.
+ * Comp and house-use stays: Room type shows the label staff know (OVR) instead of OPERA's internal number.
+ * HTTPS kept running: the 15-minute refresh starts the HTTPS server again if it has stopped (the https links
+   failed while Metabase and the Print portal still ran). New Control Panel button: Restart HTTPS.
+ * The wizard's finished page shows the addresses that work right now: https when the HTTPS server answers,
+   otherwise the direct addresses with their port numbers (:3000, :8095) and a note. Each address is also given by
+   the server's IP, for PCs that cannot find the server by name.
+ * Metabase launcher: a normal stop is logged as "stopped", and a busy launcher.log no longer causes an error.
+ * Fix: the setup wizard's last page (setup complete) showed "module 'settings' has no attribute 'product'".
+   The build test now checks every call between the scripts (473), so a misnamed function is caught before release.
+ * Fix: OPERA User Accounts failed in Metabase and print with ORA-00923 (a column was named UID, an Oracle reserved
+   word).
+ * Build test: the fake OPERA now has every column, so all live reports are checked (two were skipped), and it fails
+   like Oracle on reserved words used as names. 136 live queries checked.
+ * build.ps1: a new build folder without installer\wheels no longer stops at step 4 (Windows PowerShell treated
+   pip's 'not found yet' message as fatal); the libraries are now downloaded as intended.
+ * Setup step 14: the test print gives up after 4 minutes with a clear message instead of spinning for up to 15.
+
+New: Tax Collected (Finance, live)
+ * Tax posted in a period from OPERA's tax transaction codes (GCT, room tax, bar tax...): by month and code for filing,
+   by code (charged, adjusted, net), per bill (room, confirmation, stay dates) and checked against OPERA's trial balance.
+ * Tax codes are found from OPERA's transaction-code groups (groups where most code names say tax, GCT, VAT, GST or levy;
+   EBR: group 80). TAX_TRX_GROUPS in .env (comma-separated groups) chooses them instead. No new DBA access needed.
+ * Replaces OPERA's "Total Tax Collected" for properties that post tax as transaction codes (OPERA's report reads
+   folio tax buckets, which are empty when tax is posted that way).
+OPERA User Accounts: who is logged in where
+ * New sections: each login's last log-in per workstation, logins open on several workstations at once ("Same login on
+   several workstations" - shared or left-open logins), and logins per workstation. Needs the new view
+   V_ANALYTICS_LOGINS (DBA kit 02, from APP_LOGIN_LOG; optional). OPERA keeps no list of failed log-in attempts; a login
+   locked after failed attempts shows as Locked.
+ * Covers OPERA's "Audit Simultaneous Login" and the useful part of "Audit Invalid Login".
+
+Birthdays when OPERA encrypts birth dates
+ * Some OPERA setups encrypt guest birth dates and decode them only for OPERA's own logged-in users, so the read-only
+   account saw none and the Birthdays report stayed empty. Now the Birthdays report also reads OPERA's own Birthday
+   report (PR_BIRTHDAY, saved as XML with "View Unmasked Birth Date"): upload it in the Print portal (Birthdays card -
+   "Upload birthday file"), with the Control Panel button "Upload birthday file", or drop it in
+   C:\OperaAnalytics\imports\birthdays (picked up every 15 minutes, e.g. by an OPERA scheduled report).
+ * Only the OPERA profile number and the day and month of birth are kept (hotel.guest_birthdays). Names, birth year and
+   the rest of the file are dropped and the file is deleted. Nothing is written to OPERA.
+ * Dates that look made up by a booking channel (many guests on one date, or exactly 30-31 years before around now)
+   show "Possible placeholder date" in a new Check column.
+ * New column "Previous stays" (checked-out stays on the profile), as in OPERA's own birthday report.
+ * OPERA's own birth date (DBA view 03j) still wins where it is readable; the file fills the gaps. Possible Duplicate
+   Profiles uses the same birthdays.
+
+New name and open source
+ * The product is now called Aedn Analytics - dashboards and reports for OPERA PMS, by Aedn Technologies (developed by Tyrone
+   Whittingham). New name on the installer, setup wizard, Control Panel, Print portal, printed reports and all
+   documents; new installs default to the product name "Aedn Analytics" (an existing install keeps the name in its settings,
+   changeable in setup step 3).
+ * Desktop icons are now "Aedn Analytics" and "Aedn Analytics Setup"; the old "OPERA Analytics" icons and Start menu folder are removed
+   on upgrade. Setup file: Aedn_Analytics_Setup_<version>.exe.
+ * Unchanged on purpose, so existing installs keep working: install folder C:\OperaAnalytics, the scheduled tasks
+   ("OPERA Analytics - ETL", "OPERA Analytics Metabase", ...), firewall rules, the Metabase connection
+   "OPERA Analytics", the databases, the OPERA account OPERA_ANALYTICS_RO and the V_ANALYTICS_* views.
+ * Fiscal year per property (setup step 6): the start month and how years are named - FY2026/27 (both years) or
+   FY2027 (the year it ends). Reports, year-to-date figures, dashboard tiles, the executive report and the Print
+   portal's fiscal-year lists all follow it (no June-May wording left in the code). An upgrade keeps the fiscal year
+   already set (Jamaica: June-May); an upgraded server keeps its fiscal year; a brand-new install starts from the server's region
+   (June in Jamaica, April in the UK and India, July in Australia, else January) for you to confirm in step 6.
+ * A brand-new install no longer starts with another hotel's name: the organisation is typed in step 3.
+ * Licence: GNU AGPL-3.0-only (Licences\LICENCE.txt, LICENSE). The name and logo are not covered by it.
+
+9.0.1  (7 Dec 2026)
+------------------------------------------------------------------------------
+Installation you can trust
+ * Step 14 (Acceptance) now proves the results instead of listing steps: last night's KPI on the dashboard (per
+   property), every report this OPERA supports built in Metabase, a live OPERA report returning rows through Metabase,
+   the Print portal answering and printing a test PDF, group reconciliation reading OPERA, and the latest load
+   successful. Any red = "NOT ACCEPTED" on the acceptance PDF. Also runnable any time: scripts\acceptance_checks.py.
+ * Changing a finished step (e.g. rooms to sell, history years, HTTPS) marks the later steps that depend on it
+   "needs re-check", so nothing is left out of date.
+ * Step 1 also checks 64-bit Windows, the Windows region (Oracle's ORA-12705 on regions such as English (Jamaica) -
+   handled automatically) and User Account Control.
+ * Step 8 shows every setting the first load will use (organisation, databases, OPERA, properties and rooms to sell,
+   history, size) and asks for one tick before the load starts.
+ * Upgrade safety net: before step 4 changes an existing database, both databases (warehouse and Metabase) are backed
+   up and test-restored (folder backups\pre-upgrade). "Apply update" in the Control Panel does the same first
+   (backups\pre-update); it stops if the backup fails.
+ * Support bundle now also holds the Metabase and HTTPS logs, load and build progress, the load history
+   (audit.etl_runs), scheduled task states and the outcome checks - still never passwords, keys or guest data.
+ * Step 9: note on the administrator e-mail when staff sign in with Windows (LDAP) accounts.
+
+Build
+ * build.ps1 runs a fresh-install test before compiling (throw-away PostgreSQL, fake OPERA with every table and no
+   rows, the whole first load, the build twice, all 212 warehouse report queries, all dashboard queries, the Oracle
+   SQL of every live report). A failure stops the build. Result: tests\last_result.txt.
+ * Optional code signing (-SignThumbprint or -SignPfx); unsigned builds are flagged.
+
+Fixes
+ * Guest Notes, Traces and Alerts: no longer builds invalid SQL on an OPERA where the note tables exist but their
+   columns are not readable (the report is then listed as needing the DBA grants).
+
+Package
+
+9.0.0  (Dec 2026)
+------------------------------------------------------------------------------
+ * First v9 release: Setup.exe with bundled runtimes, 14-step setup wizard, several properties, encrypted password
+   store, HTTPS, nightly backup with test restore, acceptance report, DBA kit, uninstaller.

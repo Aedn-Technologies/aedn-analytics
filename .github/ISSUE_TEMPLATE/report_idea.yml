@@ -1,0 +1,16 @@
+name: Idea for a report or feature
+description: A report your hotel needs, or a change that would help
+labels: [idea]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: "What do you need to know or do?"
+      description: "Who uses it (front office, revenue, finance...) and what decision it helps with."
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: "How do you do it today?"
+      description: "For example an OPERA report or a spreadsheet. A sample layout (no guest data) helps."

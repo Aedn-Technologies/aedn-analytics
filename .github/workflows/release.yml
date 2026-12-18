@@ -1,0 +1,66 @@
+name: Release
+# A new version releases itself: change VERSION in scripts/version.py and push to main. GitHub builds
+# Aedn_Analytics_Setup_<version>.exe on Windows, runs the fresh-install test inside build.ps1, and only if everything
+# passes creates the tag v<version> and the release with the installer attached. A version already released is
+# skipped. A release made by hand on github.com (or a pushed v* tag) gets the installer attached the same way.
+on:
+  push:
+    branches: [main]
+    paths: ["scripts/version.py"]
+    tags: ["v*"]
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Which version
+        id: v
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          V=$(python -c "import re;print(re.search(r'VERSION = \"([^\"]+)\"', open('scripts/version.py').read()).group(1))")
+          TAG="v$V"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then TAG="$GITHUB_REF_NAME"; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          # on a push to main: build only if this version has no installer yet
+          if [[ "$GITHUB_REF" == refs/heads/* ]] && gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -q '\.exe$'; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"; echo "$TAG already released - nothing to do"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-python@v5
+        if: steps.v.outputs.skip != 'true'
+        with: { python-version: "3.12" }
+      - name: Inno Setup
+        if: steps.v.outputs.skip != 'true'
+        run: choco install innosetup -y --no-progress
+      - name: Build Setup.exe (downloads runtimes, runs the fresh-install test)
+        if: steps.v.outputs.skip != 'true'
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File installer\build.ps1 -MetabaseVersion "${{ vars.METABASE_VERSION || 'v0.65.7.2' }}"
+      - name: Keep the installer with this run
+        if: steps.v.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: setup, path: installer/Output/*.exe, retention-days: 14 }
+      - name: Publish the release
+        if: steps.v.outputs.skip != 'true' && github.event_name != 'workflow_dispatch'
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ steps.v.outputs.tag }}" }
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" installer/Output/*.exe --clobber
+            exit 0
+          fi
+          NOTES=$(python - <<'PY'
+          import re
+          t = open("docs/RELEASE_NOTES.txt", encoding="utf-8").read()
+          m = re.search(r"^\d+\.\d+\.\d+.*?(?=^\d+\.\d+\.\d+|\Z)", t, re.S | re.M)   # the newest version's notes
+          print((m.group(0).strip() if m else "") + "\n\nInstall guide: docs/BEFORE_YOU_INSTALL.txt. Free to use, provided as is, "
+                "without warranty (GNU AGPL-3.0). Support the project: https://aedntech.com/#support")
+          PY
+          )
+          gh release create "$TAG" installer/Output/*.exe --target "$GITHUB_SHA" \
+            --title "Aedn Analytics ${TAG#v}" --notes "$NOTES"

@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aedn Analytics Manual</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm operations handbook for hotel finance and front office - plain, exact, task first.
+   IDEA: an airport-style departures board for the data: what runs when, and a "what do you need?" desk.
+   PICTURE: a live flow plate - OPERA to warehouse to dashboard, PDFs and Control Panel; tap a stop to read it.
+   COLOUR and TYPE: Atlas plate - deep sea #0a2540, sky #8fd3ff, white, signal pink #ff5c8a; Hanken Grotesk.
+   LAYOUT: deep-sea band with task finder + flow, then sections: day, tasks, tabs, checks, trouble, glossary. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1a2c);--ink:light-dark(#0a2540,#e8f1fb);--soft:light-dark(#4b5d73,#a9bccf);
+--line:light-dark(#dce5ef,#1f3550);--card:light-dark(#f4f8fc,#11253d);--sea:#0a2540;--sky:#8fd3ff;--pink:#ff5c8a;--code:light-dark(#eaf2fa,#0a1d33)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,Segoe UI,Arial,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+.hero{background:var(--sea);color:#fff}
+.hero h1{font-weight:300;font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 10px;text-wrap:balance}
+.hero p.lead{color:#cfe6f7;max-width:62ch;margin:0 0 22px;font-size:17px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(20px,3vw,44px);align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.finder label{display:block;font-weight:500;margin-bottom:6px;color:var(--sky)}
+.finder input{width:100%;font:inherit;font-size:17px;padding:12px 14px;border-radius:10px;border:2px solid #2a4a6e;background:#0f2f52;color:#fff;min-height:48px}
+.finder input:focus{outline:3px solid var(--sky);outline-offset:1px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{font:inherit;font-size:15px;border:1px solid #2f557f;background:transparent;color:#fff;border-radius:999px;padding:9px 14px;min-height:44px;cursor:pointer}
+.chip:hover,.chip:focus-visible{background:#163a62;outline:2px solid var(--sky)}
+.answer{margin-top:16px;background:#fff;color:var(--sea);border-radius:12px;padding:16px 18px;display:none}
+.answer.on{display:block}.answer h3{margin:0 0 6px;font-size:19px}
+.fig{position:relative;min-height:360px;background:#0d2c4d;border-radius:14px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.node{cursor:pointer}.node:focus{outline:none}.node:focus rect,.node:hover rect{stroke:var(--sky);stroke-width:2.5}
+.figcap{margin-top:10px;color:#cfe6f7;font-size:15px;min-height:3em}
+nav.scroll{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;padding:8px max(5vw,16px)}
+@media(max-width:900px){nav.scroll{position:static}}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;padding:10px 12px;border-radius:8px;font-weight:500;font-size:15px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--card)}
+h2{font-size:clamp(28px,3.2vw,36px);line-height:1.1;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--soft);margin:0 0 22px;max-width:70ch}
+.board{display:grid;gap:2px;background:var(--line);border-radius:12px;overflow:hidden}
+.board div{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:16px;background:var(--card);padding:14px 16px;align-items:baseline}
+.board b{font-size:20px;font-weight:700;white-space:nowrap}.board .who{color:var(--soft);font-size:14px}
+@media(max-width:600px){.board div{grid-template-columns:minmax(0,1fr)}}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.tools input{flex:1 1 260px;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+details{border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:var(--bg)}
+summary{cursor:pointer;padding:14px 16px;font-weight:500;font-size:17px;list-style:none;display:flex;gap:10px;justify-content:space-between;min-height:44px}
+summary::-webkit-details-marker{display:none}summary::after{content:"+";color:var(--pink);font-weight:700}
+details[open] summary::after{content:"−"}
+details .body{padding:0 16px 14px}
+ol.steps{margin:0;padding-left:1.3em}ol.steps li{margin:6px 0}
+.tag{font-size:13px;color:var(--soft);font-weight:400;white-space:nowrap}
+.cmd{display:flex;gap:8px;align-items:stretch;margin:6px 0}
+.cmd pre{flex:1;margin:0;background:var(--code);padding:9px 12px;border-radius:8px;font-size:14px}
+.cmd button,.btn{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;min-height:44px;cursor:pointer}
+.cmd button:focus-visible,.btn:focus-visible{outline:3px solid var(--sky)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.card{background:var(--card);border-radius:12px;padding:16px}
+.card h3{margin:0 0 4px;font-size:18px}.card p{margin:0;color:var(--soft);font-size:15px}
+.card .for{margin-top:8px;font-size:14px;color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700;font-size:14px;color:var(--soft)}
+.p-High{color:var(--pink);font-weight:700}.p-Medium{color:light-dark(#b0640a,#ffc36b);font-weight:700}.p-Low{color:var(--soft);font-weight:700}
+.note{background:var(--card);border-left:0;border-radius:10px;padding:12px 14px;color:var(--soft);font-size:15px}
+.hide{display:none!important}
+footer{color:var(--soft);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band hero"><div class="wrap grid">
+  <div>
+    <h1>Aedn Analytics – how to use it</h1>
+    <p class="lead">Example Bay Resort's dashboard, Manager Flash, Executive Report and discrepancy checks, built from OPERA every night and refreshed every 15 minutes. Most days you only open the dashboard. This page covers the rest.</p>
+    <div class="finder">
+      <label for="q">What do you need to do?</label>
+      <input id="q" type="search" placeholder="e.g. flash, night audit, discrepancy, budget" autocomplete="off">
+      <div class="chips" id="chips"></div>
+      <div class="answer" id="answer" aria-live="polite"></div>
+    </div>
+  </div>
+  <div>
+    <div class="fig"><svg id="flow" role="img" aria-label="How data flows from OPERA to the reports"></svg></div>
+    <p class="figcap" id="figcap">Tap a box to see what it does.</p>
+  </div>
+</div></header>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#day">A normal day</a><a href="#tasks">How to…</a><a href="#panel">Control Panel</a><a href="#tabs">Dashboard tabs</a>
+  <a href="#checks">Discrepancy checks</a><a href="#trouble">If something is wrong</a><a href="#glossary">Glossary</a><a href="#new901">New in 9.2</a>
+</nav>
+
+<main>
+<section class="band" id="day"><div class="wrap">
+  <h2>A normal day runs by itself</h2>
+  <p class="sub">Scheduled tasks on the analytics server do the work. Nothing is ever written to OPERA.</p>
+  <div class="board" id="board"></div>
+</div></section>
+
+<section class="band" id="tasks" style="padding-top:0"><div class="wrap">
+  <h2>How to…</h2>
+  <p class="sub">Step-by-step for every job. Use the Control Panel buttons where shown; the PowerShell commands do the same thing.</p>
+  <div class="tools"><input id="tq" type="search" placeholder="Filter tasks" aria-label="Filter tasks"><button class="btn" id="openAll">Open all</button></div>
+  <div id="taskList"></div>
+  <p class="note">PowerShell commands assume you have started with: <code>cd C:\OperaAnalytics\scripts</code> (the Python that Setup installed is used).</p>
+</div></section>
+
+<section class="band" id="panel" style="padding-top:0"><div class="wrap">
+  <h2>The Control Panel</h2>
+  <p class="sub">Double-click <b>Aedn Analytics</b> on the server's desktop. Three tabs: <b>Home</b> (the buttons), <b>Discrepancies</b> (review and clear items), <b>What ran</b> (every load and every Control Panel task, with errors in red; double-click a Control Panel task to open its full output). While a task runs, the bottom bar shows a timer and the current step. The top bar always shows the last night audit loaded and any open high-priority items.</p>
+  <div class="cards" id="buttons"></div>
+</div></section>
+
+<section class="band" id="tabs" style="padding-top:0"><div class="wrap">
+  <h2>Dashboard tabs</h2>
+  <p class="sub">Open in a browser on the hotel network. Every chart has an ⓘ with its definition; the <b>From / To</b> filters at the top pick dates where a chart supports them.</p>
+  <div class="cards" id="tabCards"></div>
+</div></section>
+
+<section class="band" id="checks" style="padding-top:0"><div class="wrap">
+  <h2>Discrepancy checks</h2>
+  <p class="sub">Seventeen checks, recalculated at every refresh. Clear an item on the dashboard's Discrepancies tab (copy the Issue key into the form) or in the Control Panel. Thresholds are in <code>reporting.discrepancy_settings</code>.</p>
+  <table class="stack"><thead><tr><th>Check</th><th>Priority</th><th>What it means</th><th>Usually</th><th>Who</th></tr></thead><tbody id="checkRows"></tbody></table>
+</div></section>
+
+<section class="band" id="trouble" style="padding-top:0"><div class="wrap">
+  <h2>If something is wrong</h2>
+  <p class="sub">Find the message or symptom; each answer says what to do.</p>
+  <div class="tools"><input id="xq" type="search" placeholder="Paste part of the error message" aria-label="Filter problems"></div>
+  <div id="troubleList"></div>
+</div></section>
+
+<section class="band" id="glossary" style="padding-top:0"><div class="wrap">
+  <h2>Glossary</h2>
+  <p class="sub">The same definitions as the dashboard's Glossary tab and the reports.</p>
+  <table class="stack"><thead><tr><th>Term</th><th>Meaning</th></tr></thead><tbody id="glossRows"></tbody></table>
+</div></section>
+
+<section class="band" id="new901" style="padding-top:0"><div class="wrap">
+  <h2>New in 9.2.0 and 9.2.1</h2>
+<ul>
+    <li><b>Repeat Guests - Direct, Full Rate</b> (Front office, guest names): repeat guests counted on direct, full-rate stays only. A stay is left out when any night was complimentary or house use, had a discount, had a travel agent profile, or used a military or travel-agent rate code. Vouchers do not disqualify a stay, and online travel sites count as direct. A guest's other stays still count; <i>All stays</i> shows every completed stay for comparison, and <i>Next stay direct</i> says whether the next booking also qualifies. Same filters as Top Repeat Guests, and it prints from the Print portal.</li>
+    <li><b>Occupancy for a whole period</b> (dashboard, Occupancy tab, top): pick <i>From / To</i> and read paid and total occupancy for the whole period as one figure, against the same dates last year. With no dates it shows this fiscal year to date; <i>Period shown</i> says which nights are included and how many are closed. <i>Occupancy by fiscal year</i> lists every fiscal year as one line.</li>
+    <li><b>What's new</b> (Print portal, top row): every change by version, newest first.</li>
+    <li><b>Flash Revenue Check by Code</b> (Finance): when the flash revenue lines and OPERA's Total Revenue differ, it shows the difference and the revenue codes that cause it. Refunds are shown apart on the flash and counted in the check.</li>
+    <li><b>Apply update - only what changed (faster)</b> (Control Panel): runs only the steps an update needs.</li>
+    <li><b>Print portal tabs</b> are grouped by what you do: <i>Daily packs, Front desk, Guests &amp; loyalty, Revenue &amp; forecast, Rates, Groups &amp; partners, Finance, Rooms &amp; housekeeping, Monthly, Security &amp; audit</i>. All repeat-guest reports are on <i>Guests &amp; loyalty</i>. The Reports menu in Metabase uses the same sections. Which reports you can open has not changed.</li>
+</ul>
+<h2>New in 9.1.0</h2>
+  <p class="sub">Your reports, dashboard and Print portal work as before. What changes for you:</p>
+  <ul>
+    <li><b>Secure addresses.</b> The dashboards open at <code>https://&lt;server&gt;/</code> and the Print portal at <code>https://&lt;server&gt;:8443/</code>. The first time, your PC may ask you to trust the server - IT sends a one-click file for that.</li>
+    <li><b>Several properties.</b> Where the hotel group has more than one property, reports and prints have a <i>Property</i> choice (or All properties, for warehouse reports).</li>
+    <li><b>Logo on every print.</b> The hotel's logo is shown top-right on printed reports and in the Print portal.</li>
+    <li><b>Checked before go-live.</b> The installation proves its own results (last night's figures, every report, a live OPERA report, a test print, group reconciliation, the latest load) and records them in an acceptance report.</li>
+    <li><b>For IT:</b> guided setup (14 steps), encrypted password store, nightly backups with a tested restore, a safety backup before every update, e-mail alerts and a one-click support bundle. Details: Admin guide, section 0.</li>
+  </ul>
+</div></section>
+
+<section class="band" id="new86" style="padding-top:0"><div class="wrap">
+  <h2>Rate codes and restrictions</h2>
+  <ul>
+    <li><b>Rate Code Performance</b> (Revenue and performance): for every rate code, room nights, revenue, ADR, guests, average stay and how far ahead guests book - fiscal year to date against the same dates last year, and the next 6 months on the books. Also lists rate codes open for sale with no stays.</li>
+    <li><b>Rate Code Details</b> (Revenue and performance): how each rate code is set up in OPERA (description, category, market, source, sell dates, commission, seasons, room types), and the prices of one rate code by season and room type (1, 2 and 3 adults, extra adult and child). Type a rate code in the filter; empty shows the code with the most nights on the books.</li>
+    <li><b>Rate Restrictions</b> (Revenue and performance): restrictions set in OPERA by date - closed, closed to arrival or departure, minimum and maximum stay - by room type and rate code or category, with a summary of days restricted. Filters: dates (default the next 30 days), room type, rate code.</li>
+    <li><b>Rate Code Details</b> also shows each code's class and category (with OPERA's descriptions), minimum stay, transaction codes, room types and folio text, and a list of rate classes and categories with their codes - the OPERA Rate Code Header, Rate Class and Rate Category reports in one place.</li>
+    <li><b>Selective printing for rate codes</b>: Rate Code Details has a <b>Status</b> filter - <i>Active</i> (on sale today, the default), <i>Not yet on sale</i>, <i>Ended</i> (sell dates passed), <i>Inactive</i> (switched off in OPERA) or <i>All</i> - plus a <b>stay period</b> (codes and price seasons that fall in it; prices default to the next 12 months), <b>rate class</b>, <b>rate category</b> and <b>rate code</b> (pick from OPERA's list in the Print portal). Rate Code Performance has the same Status (default All), class, category and code filters.</li>
+    <li><b>More filters</b>: Rate Code Performance can be narrowed to one <b>room type</b> (e.g. GVR) and shows a table by room type; both rate code reports filter by the rate code's <b>market</b> and <b>source</b> (as set on the rate code header). <b>Booking Pace</b> also has a <b>room type</b> filter.</li>
+    <li><b>Occupancy Forecast</b> (Operations; reservations and group blocks are refreshed every 15 minutes - replaces the weekly occupancy spreadsheet): for each night of the period, arriving and departing rooms and guests, rooms occupied, guests in house, group rooms, out of order rooms, <b>Occupancy %</b> (rooms occupied / all 280 rooms, as on the spreadsheet), <b>Occupancy % of rooms available</b> (out of order left out, as OPERA's Future Occupancy report), block rooms not yet picked up and the names of the groups in house. Then week by week (Sunday to Saturday, with the average occupancy) and every group with nights in the period. Default: the next 14 nights; pick any period up to 120 nights. <b>Groups</b> = Active leaves out cancelled, lost and refused blocks; All shows them too.</li>
+    <li><b>Explanations on every table</b>: each table and chart in a report has a line above it saying what it shows, on screen and in the PDF.</li>
+    <li><b>Arrivals</b> leaves out guests who have already checked out (they are in <b>Departures</b>). Pick <i>Show = All incl. checked out</i> to see everyone who arrived that day. <b>Departures</b> has <i>Show = All / Not yet left / Checked out</i>.</li>
+    <li><b>Cancellations</b> (dashboard, Operations tab): bookings lost by arrival month, as in OPERA's cancellation report - cancelled by an agent after the guest phoned or e-mailed (code RECAP) or online through the booking engine - plus no-shows. Duplicates, block cancellations, placeholder rooms and bookings the guest rebooked are shown apart, not as lost. A second table gives every cancellation by OPERA reason. Use the From / To filters for the period.</li>
+    <li><b>Guest loyalty</b> (dashboard, click a bar) opens the new <b>Guest Loyalty Explorer</b>: for each band (1 visit, 2, 3-4, 5-9, 10+) the month guests usually travel, arrival months and days, length of stay, how far ahead they book, which agents and markets bring them, countries, room types and rates, time between visits, who is active or lapsed and who is coming back in the next 90 days. A person with several OPERA profiles counts once; back-to-back reservations are one visit; complimentary stays are left out. No names.</li>
+    <li><b>Top Repeat Guests</b> has new filters: <i>Status = Lapsed (2+ years)</i> gives the win-back list (regulars not seen for 2 years and not booked), <i>Usual travel month</i> picks guests who usually come in that month, and <i>At least ... stays</i>. A new column shows each guest's usual month.</li>
+    <li><b>Possible Duplicate Profiles</b> (Front office, live): guests with more than one OPERA profile, with the profile numbers to merge in OPERA. Start with <i>Matched on = Name and birthday</i>; check <i>Name only</i> matches before merging.</li>
+    <li><b>Events and holidays</b> (dashboard): holidays are filled in; add your own events in the Print portal - <i>Events</i>.</li>
+    <li><b>Weekly Occupancy Sheet</b> (Operations, a second format of the same figures): laid out like the hotel's own Weekly Occupancy Report - one block per week, Sunday to Saturday across, arriving and departing rooms and guests, total rooms occupied, guests in house and occupancy % (2 decimals), with the week's total / average - then the groups in the period. Default: 4 whole weeks from the coming Sunday. Pick a Sunday as From and a Saturday as To (e.g. 6 Dec - 2 Jan); up to 120 nights.</li>
+    <li><b>Room types by name</b>: Room Upgrades, Room Type Upgrades by Source, Room Category Performance and the live lists (arrivals, departures, rooming, Room Status, Out of Order, Attendant Sheets, Room Upgrade Log) show OPERA's room type label (OVR, GVR ...) instead of its internal number (11313 ...). Nights with no booked room type recorded (-1) are no longer counted as upgrades.</li>
+    <li><b>Room Upgrades - room numbers and room moves</b>: two new tables. <i>Upgraded nights - room by room</i>: night, room number, booked and stayed type, the room the night before, rate code and room revenue. <i>Room moves</i>: every time the room changed from one night to the next - from room and type, to room and type, whether it was an upgrade, a same-type move or back to the booked type. The Room Upgrade Log (live) now also shows the room the guest is in.</li>
+    <li><b>Room Moves Log</b> (Security and systems, live from OPERA): every room move from OPERA's activity log, including moves made and undone the same day - when, who, which workstation, confirmation, from room and to room, room type before and after, booked type, room now and the reason if one was written; plus a count by user. <b>Show</b> = Moves (default) or All room changes (adds first room assignments and unassignments). Default: yesterday and today. If a line shows <i>Not read - see change code</i>, OPERA worded that entry differently; tell support.</li>
+    <li><b>Executive dashboard - Occupancy tab looks ahead</b>: pick future dates in From / To (default: the last 26 weeks and the next 13). Weeks not yet closed show paid occupancy <b>on the books</b> (reservations made so far) and a dotted <b>forecast</b> line (on the books + expected pickup), against the same week last year. Weeks run <b>Sunday to Saturday</b>. The day-of-week chart works for future dates too (on the books). The Weekly detail table has a <b>Basis</b> column: Actual, On the books, or both. The <b>daily</b> chart (default: last 60 nights and the next 30) and the <b>fiscal month</b> chart (the whole of this fiscal year) look ahead the same way.</li>
+    <li><b>Forecast Changes</b> (Revenue and performance): for the next nights (default 14; set <i>Nights ahead</i>), rooms on the books and the forecast now against the forecast saved a week ago (<i>Compare with, days ago</i>), the pickup, and last year's occupancy on the same weekday. A summary on top: room nights on the books, pickup, forecast change, nights that rose and fell. It compares with the forecast saved each night; for a day with none saved, on the books then is rebuilt from the booking history. Also on the dashboard: Forecast &amp; Pace &gt; <i>What changed since last week</i>.</li>
+    <li><b>Forecast by Market and Room Type</b>: rooms on the books for the coming nights (default the next 14) by market, by room type (with occupancy of each type) and market by room type, with room revenue and ADR, against the same time last year.</li>
+    <li><b>Occupancy by Day of Week</b>: paid and total occupancy, guests per night, arrivals and ADR for each weekday against the same weeks last year (default the last 13 weeks) - for staffing and weekday offers. Also a chart on the dashboard Occupancy tab, which now also shows a "2 years ago" line on the daily chart.</li>
+    <li><b>Morning outlook PDF</b>: every morning after the night-audit load the system saves <i>Two-week outlook YYYY-MM-DD.pdf</i> - Occupancy Forecast (next 14 nights), Forecast Changes and Forecast by Market and Room Type in one file - in <code>C:\OperaAnalytics\reports\morning</code> or a shared folder set by the administrator. Print it for the morning meeting. Control Panel &gt; <i>Print the morning outlook now</i> makes one at any time.</li>
+    <li><b>Shared rooms count once</b>: guests sharing a room that has no room number yet now count as one room (before, each guest counted, so occupancy on the books for future nights read a few points high). Pseudo room types (posting masters, day passes, catering) never count.</li>
+    <li><b>Open work orders</b> lists work orders created in the last 365 days and not completed. OPERA still holds about 100,000 older ones never marked complete - close them in OPERA.</li>
+    <li><b>Group reconciliation - Check filter</b>: show only the blocks with one check, e.g. <i>Balance left after departure</i> or <i>No master reservation</i> (Print portal page and the Reports menu report).</li>
+    <li><b>Fixed</b>: Block Cut-off Watch (with Days filled) and Group Quote Check would not print a PDF from the Print portal.</li>
+    <li><b>Print sets</b> (Print portal &gt; <b>Print sets</b>): keep several reports, each with its own filters, and print them as one PDF in one click - for example a Monday management pack. On any report card set the filters and click <b>Add to set</b>, then pick a set or name a new one. Leave dates empty and the set always prints the latest figures. A set can be private or shared with everyone; each person only gets the reports their Metabase group allows (others are listed as skipped on the contents page). Every report printed is in the portal audit like a normal print.</li>
+  </ul>
+  <h2>Forecasts and group quotes</h2>
+  <ul>
+    <li><b>Guest Forecast for Operations</b> (Operations): guests and rooms expected each day for the next 90 days with the likely range, plus arrivals and departures on the books, week by week and day by day. For kitchen, bars, housekeeping and purchasing; no revenue figures. Updated after each night audit.</li>
+    <li><b>Group Quote Check</b> (Revenue and performance): enter arrival, nights, rooms per night and the group rate. It shows, night by night, how many other guests the group would push out (from the forecast), the revenue given up, the gain or loss, a verdict, and the lowest group rate that breaks even.</li>
+    <li><b>Revenue from Extras</b> (Revenue and performance): non-room revenue by month and by transaction code, per occupied room and per guest night, against last year. Codes that are package allocations rather than extras can be left out: <code>python settings.py extras_exclude_codes "CODE1,CODE2"</code>.</li>
+    <li><b>Channel Value - Gross and Net</b> (Finance): gross room revenue, commission and net room revenue by channel and by travel agent, for stays in the last 12 months and the next 6 months on the books. OPERA holds no commission, so commission comes from the lines Accounting confirms in the Print portal, else from verified commission rules; rate codes already net (setting <code>net_rate_code_pattern</code>, default %NET%) carry none. Agent bookings with neither show as <i>commission not recorded</i> - their net is overstated until a rule is entered.</li>
+  </ul>
+  <h2>Rate changes and report folders</h2>
+  <ul>
+    <li><b>Rate Overrides and Discounts</b>: a period total at the top - <i>Increase</i> (rates raised), <i>Reduction</i> (rates lowered) and <i>Net change</i> (Increase minus Reduction; negative means more was given away than added), with how many changes were raised or lowered. The same columns appear per user, and the printed PDF adds a Total row. Amounts are per night.</li>
+    <li><b>Report folders</b>: <i>General</i> is now two folders, <i>Revenue and performance</i> and <i>Operations</i> (Room Status, Out of Order / Out of Service, Maintenance Work Orders, Room Upgrades), so engineering and housekeeping see operations without revenue. Links and the Reports menu are unchanged.</li>
+  </ul>
+  <h2>Outlook and groups in house</h2>
+  <ul>
+    <li><b>Business Outlook</b> (Revenue and performance): the fiscal-year projection - actual so far, plus the forecast for the next ~90 nights with its likely range, plus last year's actual for later nights adjusted by current pace - against last year and budget; headline figures (last 12 months vs the 12 before, pace for the next 90 and 180 nights, comp and out-of-order leakage, the forecast's own track record); room revenue by month (24 months back, forecast ahead); and <b>Where to focus marketing</b>: ranked signals on first-time guests, weak months ahead, markets, US states, segments and sources slipping or growing, booking window changes and rising cancellations. Figures recalculate after every refresh. Signals show where figures moved, not why.</li>
+    <li><b>Groups In House</b> (Front office): every group in house now with rooms, adults, children, guests, named accompanying guests and today's arrivals and departures; then rooms and guests per group.</li>
+    <li><b>Visit number on Arrivals</b>: "Visit" shows 1 for a first stay, 5 for a guest's fifth stay - on screen and on the printed front desk list.</li>
+    <li><b>Revenue Integrity Checks</b> (Finance): stayed with no room charge posted, paid night with no room revenue, room type changed without a rate change, discount with no reason code, early departures with the room revenue given up. Default: last night.</li>
+    <li><b>Rate Overrides and Discounts</b> (Finance): who changed a rate, when and by how much, with period totals of increases, reductions and the net; discounts with their reason; fixed rates that differ from the rate code.</li>
+    <li><b>Credits and Vouchers</b> (Finance): Future Stay Credit, Resort Credit Voucher, Deposit Credit Voucher, loyalty bucks, Go Green and similar codes - used to pay, given back or issued, net, by code and month.</li>
+    <li><b>Payments by Method</b> (Finance): card, cash, wire, direct bill, vouchers and cheques by month and code, net of refunds, to the last closed night; estimated card fees once Finance sets the percentage.</li>
+    <li><b>Block Cut-off Watch</b> (Revenue and performance): blocks reaching cut-off in the next 30 days with rooms not picked up.</li>
+    <li><b>Daily Pickup</b> (Revenue and performance): rooms and room revenue booked and cancelled on the chosen days, by stay month, and net pickup per day.</li>
+    <li><b>Dashboard tiles</b> show money with the $ sign like the other tiles; the currency code stays in table headings.</li>
+  </ul>
+</div></section>
+
+<section class="band" id="new85" style="padding-top:0"><div class="wrap">
+  <h2>Group reconciliation and commission</h2>
+  <ul>
+    <li><b>Group reconciliation</b> (Print portal &gt; Group reconciliation): every group block with OPERA's group statistics revenue, charges on the master and member folios, payments, amounts moved to the city ledger and the balance, with checks (balance after departure, paid more than charged, members paid but master unpaid, charged less than the group statistics, city ledger open, no master). Record a review (Reconciled / Query / Adjustment needed, agreed amount, reference, note); a different person verifies it. If OPERA's figures change afterwards the review reopens. Reports menu: Group Reconciliation and Group Reconciliation Reviews.</li>
+    <li><b>Commission</b> (Print portal &gt; Commission): commission is calculated in the online booking engine and confirmed and paid by Accounting - OPERA holds none. Add commission lines one by one or paste the booking engine export, then mark them Paid (with payment reference), Disputed or Cancelled. Commission rules (percentage per rate code or travel agent, verified by a second person) feed the Net Rate report. Reports menu: Commission (Accounting).</li>
+    <li><b>Reports grouped by who may see them.</b> In Metabase the reports sit in five folders under <i>Example Bay Resort Reports</i>: <i>Revenue and performance</i> and <i>Operations</i> (figures only), <i>Front office - guest names</i>, <i>Finance</i> and <i>Security and systems</i>. You see the folders your group is allowed; the Reports menu and links are unchanged.</li>
+    <li><b>Manual from the login.</b> <i>Manual</i> next to <i>Print reports</i> on the dashboard, the Reports menu and in the Print portal opens this manual in a new tab. Administrators also see the Admin guide, Data and security policy and Access review.</li>
+    <li><b>Print portal.</b> Pressing Print opens a tab that shows <i>Preparing your PDF...</i> with a timer, then the PDF. Prints start at once (the old 3-minute wait before each print is gone). The <i>Print reports</i> entry in Metabase's side panel was removed - use the links on the dashboard or the Reports menu.</li>
+    <li><b>Group reconciliation page:</b> opens at once (OPERA's figures are copied once a day for the last 45 days, once a week for the year before, and per block on demand with <i>Refresh from OPERA</i>; <i>Refresh all from OPERA now</i> reads every block in the dates you chose, up to a year back); 10, 20, 50 or 100 blocks per page; search by block code or name across all dates; green banners when something is saved.</li>
+    <li><b>Top Repeat Guests</b> leaves out OPERA posting accounts (MICROS, day passes, admin calls and other pseudo-room accounts).</li>
+    <li><b>Net Rate:</b> commission per night from the verified commission rules; TA rate codes are priced like public rates, NET codes already have commission taken off.</li>
+    <li><b>Control Panel:</b> new box <i>Print portal</i> (Start, Stop, Restart); the window fits the screen; <i>Check data for new reports</i> for support.</li>
+  </ul>
+</div></section>
+
+<section class="band" id="new84" style="padding-top:0"><div class="wrap">
+  <h2>Reports and printing</h2>
+  <ul>
+    <li><b>Currency in the headings.</b> Money columns say the currency once in the heading, e.g. <i>Room revenue (USD)</i>; cells are plain numbers. Tiles and charts show the code with the figure. The currency is read from OPERA's resort setup. On the Scorecard and the Manager Flash it is in the row name.</li>
+    <li><b>Cleaner PDFs.</b> Headings line up with their columns, months print as <i>Nov 2025</i>, and the filter line shows the real dates used (e.g. <i>Arrivals from: 28 Nov 2026 (default)</i>) and <i>Figures in USD</i>. Charts with many nights label about one day a week; the block chart stacks picked-up and still-in-block rooms, so each bar's height is the rooms held.</li>
+    <li><b>Rooming List</b> (Front office): guests in a group block, by block and room. Type a block code for one group, or leave it empty for all.</li>
+    <li><b>Cancellation List</b> (Front office): what was cancelled, when, the reason, days before arrival and the booked room revenue lost, with totals by reason.</li>
+    <li><b>No-show List</b> (Front office): guests who did not arrive, with guarantee and booked room revenue, totals by market.</li>
+    <li>All three show guest names live only and print from the Print portal (kept 7 days, like the other guest lists).</li>
+    <li><b>Dashboard links:</b> percentages inside tables no longer open reports; tiles, charts, counts and the Scorecard still do.</li>
+    <li><b>Finance:</b> Trial Balance (OPERA's own, by ledger and transaction code, day / month / year to date), Cashier Report (closures, drops and differences, postings by cashier), Night Audit Close (did the day close cleanly), Comp &amp; House Use Stays (from OPERA's complimentary and house-use flags, with who authorised them when recorded). The Cancellation List shows who cancelled and from which workstation.</li>
+    <li><b>Rooms:</b> Attendant Sheets (today's rooms by housekeeping section with the section's attendants; filter one section to print one sheet) and Room Upgrade Log (room type changes: who, when, workstation, from and to type). The Room Keys Log lists keys cut through the Visionline interface (new, duplicate, changed, moved): who, when, workstation, encoder and room, from OPERA's activity log, 2018 onwards.</li>
+    <li><b>Guests:</b> Repeat Guests (first visit vs repeat, loyalty bands, coming back), Accompanying Guests (OPERA's accompanying guests on each reservation, paid vs comp, with two tiles on the Guests &amp; Markets tab, plus a live list with names), Top Repeat Guests and Birthdays (guest names, live only; Birthdays only once approved).</li>
+    <li><b>Tax Collected</b> (Finance, live): tax posted by month and tax code for filing, by code, per bill, and a check against OPERA's trial balance (the difference should be 0). Default: last month to the last closed day.</li>
+    <li><b>OPERA User Accounts</b> now also shows who is logged in on which workstation and logins open on several workstations at once - each person should have their own login.</li>
+    <li><b>Birthdays when OPERA hides birth dates:</b> if the Birthdays report is empty, run OPERA's <i>Birthday</i> report (birth dates 01-01 to 12-31, tick <i>View Unmasked Birth Date</i>), click <i>File</i> and save it as XML, then in the Print portal open the Birthdays card and click <i>Upload birthday file</i>. Once a week is enough. Only the profile number and the day and month are kept; the file is deleted. <i>Check: Possible placeholder date</i> means a booking channel probably made the date up - confirm with the guest before celebrating.</li>
+    <li><b>Net Rate</b> (Revenue): for paid nights - total rate incl. room tax, room tax, net rate, package F&amp;B and other, accommodation rate, commission and net after commission, by month vs last year, booking source, travel agent and market. Commission per night comes from the verified commission rules; 0 where no rule applies.</li>
+    <li><b>OPERA User Accounts</b> (restricted): OPERA logins with status only (active, inactive, locked, expired, default and last property) - no passwords. Needs DBA script <code>03k</code>.</li>
+    <li><b>Control Panel:</b> <i>Apply update</i> does the whole update in one go; every task shows a timer and step, and is saved and listed on <i>What ran</i>. New box <i>Room keys and clean-up</i>.</li>
+    <li><b>Print reports from Metabase:</b> the <i>Print reports</i> link at the top of the dashboard and the Reports menu opens the Print portal (http://opera-analytics-01:8095) already signed in with your Metabase log-in. Always open Metabase as http://opera-analytics-01:3000.</li>
+    <li><b>Governance documents</b> in the docs folder: Data and Security Policy, Access Review (with <code>python access_review.py</code>), Admin Guide and Architecture.</li>
+  </ul>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Keeping it safe</h2>
+  <ul>
+    <li>The Oracle account <code>OPERA_ANALYTICS_RO</code> can only read. Only the DBA grants access, on the OPERA server.</li>
+    <li>No guest names, birth dates, card or contact details are copied. Guests appear only as anonymous OPERA profile numbers.</li>
+    <li>Passwords live in <code>C:\OperaAnalytics\config\.env</code> only. Never paste a password, a screenshot of one, or guest data into a chat or e-mail.</li>
+    <li>The dashboard can write to one table only: the discrepancy review log.</li>
+    <li>Staff who only print use the Print portal with their own Metabase login - they never get a login on the server, the scripts or the passwords. Every print is logged.</li>
+  </ul>
+  <footer>Aedn Analytics · manual for v9.2.21 · December 2026<br><span style="opacity:.6;font-size:.85em">Developed by Tyrone Whittingham</span></footer>
+</div></section>
+</main>
+
+<script>
+{
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cmd = c => `<div class="cmd"><pre><code>${esc(c)}</code></pre><button type="button" data-copy="${esc(c)}">Copy</button></div>`;
+
+const board = [
+  ['Every 15 min','Bookings and forecast refresh','Future reservations, room and housekeeping status, pickup, forecast, discrepancy checks. New Manager Flash files are picked up.','Task: OPERA Analytics - ETL'],
+  ['After night audit','Manager Flash','Built automatically from OPERA in the 6:00 load; the PDF is in C:\\OperaAnalytics\\reports\\flash. No exports needed. Optional: OPERA\'s two XML exports saved to imports\\flash replace the live figures for that day (used to check the live flash).','Task: OPERA Analytics - ETL'],
+  ['From 6:00','Nightly load','Last 7 nights of statistics (catches late audit fixes), all bookings, guest history, agent names, full forecast rebuild.','Task: OPERA Analytics - ETL'],
+  ['1st, 7:30','Executive Report','Last month\'s Executive Report PDF in C:\\OperaAnalytics\\reports.','Task: OPERA Analytics - Executive report'],
+  ['Any time','You','Open the dashboard; clear discrepancies; print a report from the Control Panel.','Browser / Control Panel']
+];
+document.getElementById('board').innerHTML = board.map(b => `<div><b>${esc(b[0])}</b><span><strong>${esc(b[1])}</strong> – ${esc(b[2])} <span class="who">· ${esc(b[3])}</span></span></div>`).join('');
+
+const tasks = [
+  {id:'reports', t:'Open a report (Arrivals, Pace, Statistics Matrix…)', k:'reports menu arrivals departures in house deposit ledger pace statistics matrix market history forecast managers room status out of order', btn:'Open the Reports menu',
+   s:['Open the Reports menu (Control Panel button, or the link at the top of the dashboard Summary tab) and click a report.','Set the filters at the top of the report; leave them empty for today or the latest night.','"Live from OPERA" reports (Arrivals, Guests in house, Departures, Deposit Ledger, Room Status, Out of Order) read OPERA the moment they open. Guest names are shown on screen only and are never stored on the analytics server.','Every report has "← Back to Reports menu" and "← Back to the dashboard" at the top and bottom - no need for the browser\'s back button.','On the dashboard, click a figure to see what is behind it: the top figures (tiles) on the Summary tab, a night on the occupancy charts, a month on the fiscal-month chart, the Scorecard columns, and the room-night / count columns in tables (e.g. Paid room nights, Arrivals, Booked) each open the matching report, already filtered (the (i) on each card says which). Percentages inside tables are plain text, not links. Report links stay the same when the menu is rebuilt.','The folders list only the reports. The tables and charts each report is made of are kept in a sub-folder "Report parts (no need to open)".','To keep a copy: the arrow at the top right of a table downloads it to Excel or CSV. For a quick PDF of what is on screen press Ctrl+P and choose Save as PDF (landscape, background graphics on). For the print-ready PDF use Print a report, or the Print portal.']},
+  {id:'partners', t:'See how partners and guests behave', k:'stay length guests per room revenue per guest night booking window lead time cancellations agent no show deposit coverage upgrades out of order revenue lost repeat', btn:'Open the Reports menu',
+   s:['Partners and guests: Stay Patterns (guests per room, revenue per guest night, average stay, repeat guests), Booking Window (how far ahead each source and agent books) and Cancellations by Agent (cancel %, no-shows, how close to arrival).','Finance: Deposit Coverage shows, for each future arrival month, room revenue on the books against deposits already held - low coverage means bookings at risk.','Rooms: Out-of-Order Revenue Lost values out-of-order rooms on full nights at that night\'s average rate; Room Upgrades lists nights where the guest stayed in a different room type from the one booked.','All of these print with charts from Print a report.']},
+  {id:'monthly', t:'Monthly reports (region, country, source, room type, US states)', k:'monthly region country latam europe source paid occupancy room category upgrades usa state budget workbook', btn:'Open the Reports menu',
+   s:['Reports menu > Monthly reports. Pick the month (any date in it) or, for the fiscal-year grids, any date in the fiscal year. Empty = the latest month / current fiscal year.','Paid Room Nights by Region: month, year to date and last year by USA, Canada, Europe, Jamaica, Other, with European countries and paid occupancy; budget columns once finance has entered the budget.','Room Nights by Country: type LATAM, EUROPE or CARIBBEAN in the Country group box.','Paid Occupancy by Source: every agent, company and source month by month across the fiscal year. Stays by Source lists every reservation with nights in the month (live, with names).','Room Category Performance, Room Type Upgrades by Source and USA Guest Origin by State complete the set. All print from Print a report.','True revenue = the nightly rate for each paid night including the $4 GCT; untaxed rate codes (setting untaxed_rate_codes, now GRP26NET20) use posted room revenue. Posted room revenue (after tax) is shown beside it.','Stays that cross the month are cut to the month automatically - no dates need changing by hand. Stays by Source shows "Check-in for month" and "Check-out for month": a guest arriving 29 Sep shows 1 Oct; a guest leaving 3 Nov shows 1 Nov (not 31 Oct), so the night of the 31st is counted.','These are OPERA\'s figures. Finance can download any report to Excel (arrow at the top right of a table) and make their own adjustments from there.'],
+   c:['python check_monthly.py','python verify_true_revenue.py --file "C:\\path\\to\\workbook.xlsx" --month 2026-10']},
+  {id:'portal', t:'Let staff print reports without access to the server (Print portal)', k:'print portal staff browser permission access front office managers reprint flash pdf user group', btn:'Open the Print portal (staff printing)',
+   s:['The Print portal is a page on this server: http://<server name>:8095. Staff log in with their own Metabase e-mail and password and see a Print button only for the reports their Metabase group can open. Admin jobs (building menus, loading data, budget) are not on it.','First time: press Build the Reports menu, then run install_portal.ps1 once in PowerShell as Administrator (command below). It starts the portal with Windows and opens port 8095 on the office network.','Give a person access in Metabase: Admin › People - add them to their group (the 16 groups in Roles and access, docs\\roles_and_access.html). Admin › Permissions › Collections - each group gets View only on its folders under "Example Bay Resort Reports" (Revenue and performance, Operations, Front office - guest names, Finance, Security and systems), answering Yes for sub-collections; View on "Example Bay Resort Reports" itself for the menu, answering No. All Users: No access.','Admin › Permissions › Data: the group needs "Can view" but not "Create queries".','The top buttons follow a report\'s access: Manager Flash follows the Managers Report, Front desk lists follow Arrivals, Executive Report follows the Management Overview.','Changes in Metabase apply straight away, including removing access. Every print is logged in C:\\OperaAnalytics\\logs\\portal_audit.csv (who, report, filters, when - no guest data).','Print sets: on a report card set the filters and press Add to set, then pick a set or name a new one (private, or shared with everyone). Print portal > Print sets > Print set prints them all as one PDF with a contents page. Leave dates empty so a set always prints the latest figures. Each person only gets the reports their group allows; the rest are listed as not included. The set owner or an administrator can remove reports, share or delete the set.'],
+   c:['powershell -ExecutionPolicy Bypass -File C:\\OperaAnalytics\\scripts\\install_portal.ps1','powershell -ExecutionPolicy Bypass -File C:\\OperaAnalytics\\scripts\\install_portal.ps1 -Remove']},
+  {id:'budget', t:'Enter the budget by region', k:'budget region enter load finance excel csv', btn:'Budget by region (enter and load)',
+   s:['The button opens config\\budget_region.csv in Excel: one row per month, one column per region.','Type budgeted PAID room nights (whole numbers), leave a cell empty when there is no budget, save (keep CSV) and close Excel, then press OK.','It checks every cell first and loads nothing if something is wrong, telling you the line to fix. Budget comes from finance - OPERA has none.'],
+   c:['python budget_region.py --template','python budget_region.py --load']},
+  {id:'blocksar', t:'Blocks, accounts aging, guest notes, work orders', k:'group block allotment pickup cut-off accounts receivable aging ar balance guest notes traces alerts preferences special requests work orders maintenance', btn:'Open the Reports menu',
+   s:['First time only: the DBA runs sql\\03e_oracle_reports_access.sql in SQL*Plus as SYSDBA (read-only access; it should list 16 rows), then press Build the Reports menu.','Group Blocks and Allotments: rooms held vs picked up per block, cut-off dates, and block rooms by night.','Accounts Aging: open balance per AR account split into 0-30, 31-60, 61-90, 91-120 and over 120 days.','Guest Notes, Traces and Alerts: comments, special requests, traces, alerts and preferences for arrivals (any date) and everyone in house - print it for the morning briefing.','Maintenance Work Orders: open work orders oldest first, open housekeeping maintenance requests, and completed work orders with days taken.']},
+  {id:'changes', t:'See who changed what (Changes Log)', k:'changes log audit user activity who changed rate dates cancelled reinstated adjustment correction', btn:'Open the Reports menu',
+   s:['Reports menu > Finance > Changes Log. Pick a date range (default: yesterday and today).','Changes by user: how many changes each user made, by kind. Reservation changes: every change with time, user, confirmation number and OPERA\'s own description. Financial corrections: adjustments and transfers that were given a reason.','Read live from OPERA\'s activity log; nothing is copied. First time only: the DBA runs sql\\03h_oracle_changes_log_access.sql (read-only), then Build the Reports menu.']},
+  {id:'printany', t:'Print any report (with charts and totals)', k:'print report pdf chart pace statistics market overview managers deposit room status totals', btn:'Print a report (any report, with charts)',
+   s:['Pick the report, fill in its filters (empty = the same default as on screen) and press Print. The PDF opens; print it from there.','Every row is printed, with the report\'s charts on top and a totals row (counts and money; never rates or percentages). Wide reports print on legal paper, landscape.','Management Overview prints four charts on one page: occupancy and forecast, bookings on the books vs last year, room revenue by month vs last year, revenue by market this month.','PDFs: C:\\OperaAnalytics\\reports\\printed (kept 30 days). Anything with guest names goes to reports\\frontdesk and is kept 7 days.'],
+   c:['python print_report.py --list-reports','python print_report.py --report overview --open','python print_report.py --report pace --snapshot 2026-11-20 --date_from 2026-12-01 --date_to 2026-12-31 --open']},
+  {id:'print', t:'Print the arrivals / in-house / departures list', k:'print arrivals list in house departures front desk names pdf', btn:'Print front desk lists (names, live)',
+   s:['Choose the list and a date (empty = today in OPERA), press Print. The PDF opens; print it from there.','The list is read live from OPERA with guest names, VIP, ETA, room, rate and agent, with totals at the top.','PDFs are kept in C:\\OperaAnalytics\\reports\\frontdesk for 7 days, then deleted automatically. Paper copies contain guest details – destroy after use.'],
+   c:['python print_lists.py --list arrivals --date 2026-12-24 --open']},
+  {id:'reportsetup', t:'Set up the Reports menu (first time)', k:'reports setup ojdbc driver plugins metabase oracle permissions guest names build', btn:'Build the Reports menu',
+   s:['Metabase needs Oracle\'s driver once: ojdbc8.jar (19c) in C:\\Metabase\\plugins, then restart Metabase. Already done on this server.','Apply the new SQL (Apply updates), then press Build the Reports menu and type the Metabase admin login in the window that opens (when run from PowerShell, run plainly - python build_reports.py - so the e-mail question shows). It connects Metabase to OPERA with the read-only account and builds every report it can read.','Then set access: Metabase › Admin › Permissions – reports with guest names are in the folder "Front office - guest names"; give it only to the groups in Roles and access. Every group needs Can view on the database "OPERA Live (read-only)" (Create queries: No).','Reload statistics history once so Statistics Matrix and History & Forecast have rate codes, cribs and extra beds for older dates (command below).','Optional: the DBA runs sql\\03d_oracle_guest_vip_view.sql so the lists show the VIP code.'],
+   c:['python build_forecast.py','python extract_stat_daily.py --from 2025-01-01','python build_forecast.py --no-ddl --quiet','python build_reports.py']},
+  {id:'flash', t:'Print or find the Manager Flash', k:'flash manager pdf daily print live', btn:'Print the Manager Flash for a date',
+   s:['The flash is built automatically from OPERA after night audit; the PDF is in C:\\OperaAnalytics\\reports\\flash every morning. Nothing to export.','To get it now, press the button below in the Control Panel; the PDF opens when done.','On the dashboard, the Manager Flash tab shows the same lines; pick another day with the To filter.','Optional: if OPERA\'s Manager Report and Financial Department Codes XML are saved to imports\\flash, they replace the live figures for that day - used with Check live flash vs OPERA report.'],
+   c:['python load_flash_xml.py']},
+  {id:'flashdate', t:'Night audit failed – flash for a missed date', k:'night audit failed missed date flash rerun late', btn:'Print the Manager Flash for a date',
+   s:['When night audit is completed late, the nightly load picks up the corrected figures for the last 7 nights automatically.','If the OPERA export did not arrive, run the Manager Report and Financial Department Codes for that date in OPERA and save both XML files to C:\\OperaAnalytics\\imports\\flash. The date is read from the files themselves.','Re-running a date simply replaces it. To print an earlier date again, use the button and type the date.'],
+   c:['python flash_report.py --date 2026-11-20']},
+  {id:'catchup', t:'Reload figures for older dates', k:'catch up reload older dates gap history', btn:'Catch up dates (reload from OPERA)',
+   s:['Use this when dates older than 7 days changed in OPERA, or after the server was off for a while.','Enter the first and last business date; the forecast is rebuilt afterwards.'],
+   c:['python extract_stat_daily.py --from 2026-11-01 --to 2026-11-10','python build_forecast.py --no-ddl --quiet']},
+  {id:'chair', t:'Executive Report for a month', k:'executive report month pdf monthly', btn:'Executive Report (PDF)',
+   s:['Leave the month blank for a report to the latest closed night, or type YYYY-MM for a month-end report.','It is also produced automatically on the 1st of each month for the previous month.'],
+   c:['python executive_report.py','python executive_report.py --month 2026-10']},
+  {id:'disc', t:'Review and clear a discrepancy', k:'discrepancy resolve review clear explained accountant cfo',btn:'Discrepancies tab',
+   s:['Dashboard: open the Discrepancies tab, copy the Issue key of an item, paste it in the form, choose Resolved or Explained – no action, add a note and your name, Save review.','Control Panel: Discrepancies tab, click the item, choose a decision, add a note, Save review.','To clear several at once in the Control Panel: Ctrl+click or Shift+click the items, then Save review. "Clear old items..." marks every open item older than the days you choose as Explained - no action.','Every decision is kept with who and when (Review log). Choose Open to re-open an item. Failed loads that later succeed clear themselves.']},
+  {id:'thresh', t:'Change a discrepancy threshold', k:'threshold setting adjustment refund limit',
+   s:['In pgAdmin (database opera_analytics) run an UPDATE, then press Re-check now in the Control Panel.'],
+   c:["UPDATE reporting.discrepancy_settings SET value = 2500 WHERE setting = 'adjustment_threshold';"]},
+  {id:'trx', t:'Put a new OPERA transaction code on a flash line', k:'transaction code trx flash unmapped revenue line',
+   s:['A new revenue code shows under "Other revenue (codes not mapped)" and as a Low discrepancy. Assign it to a line; the next refresh moves it.'],
+   c:["INSERT INTO hotel.flash_revenue_map VALUES ('4006', 'Other Income');"]},
+  {id:'src', t:'Add a new booking source code', k:'source code booking category direct reservhotel tour operator',
+   s:['Unmapped codes show as "Other (code)" and as a Low discrepancy. Tour-operator codes can be split by the guest\'s region.'],
+   c:["INSERT INTO hotel.source_category_map (source_code, description, source_group, category, split_by_region) VALUES ('NEWCODE', 'Description', 'WHLSL', 'Tour Operator', TRUE);"]},
+  {id:'budget', t:'Load the budget', k:'budget fiscal year csv',
+   s:['Fill C:\\OperaAnalytics\\config\\budget.csv, one row per month (June to May), then load it. Budget columns appear on the dashboard and in the Executive Report.'],
+   c:['python load_budget.py']},
+  {id:'events', t:'Add an event or holiday', k:'event holiday easter alert',
+   s:['Open the Print portal and click Events (revenue and management staff; Metabase administrators). Type the event, From, To and a note, then Add event. Delete removes one.','Jamaica public holidays, the main US holiday weekends and the festive season were added automatically for 2026-2028 - change or delete them as needed.','Events show on the dashboard (Forecast &amp; Pace tab) with occupancy on the books, forecast and same time last year, and in the demand alerts.'],
+   c:["INSERT INTO hotel.events VALUES ('EBR', '2027-03-20', '2027-03-27', 'HSB Spring 2027', 'Group event');"]},
+  {id:'update', t:'Install an update (new pack)', k:'update install new pack version rebuild dashboard', btn:'Apply update (pause refresh, rebuild all, resume)',
+   s:['Extract the new pack over C:\\OperaAnalytics (config\\.env stays as it is). Close and reopen the Control Panel.','Open the Control Panel with Run as administrator and press Apply update. It pauses the 15-minute refresh, rebuilds the warehouse, copies room keys, rebuilds the Reports menu and turns the refresh back on, even if a step fails.','If the release changes the dashboard, press Rebuild the dashboard afterwards.'],
+   c:['python apply_update.py','python build_dashboard.py']},
+  {id:'support', t:'Send information to support', k:'support collect info columns help',btn:'Collect OPERA info for support',
+   s:['Creates C:\\OperaAnalytics\\exports\\opera_info_<date>.txt with table and column names only – no guest data, no amounts. Send that file.'],
+   c:['python collect_opera_info.py']},
+  {id:'interval', t:'Change how often it refreshes', k:'refresh interval minutes schedule often',
+   s:['15, 30, 60 or 1440 (daily only). Takes effect at the next run.'],
+   c:["UPDATE administration.refresh_settings SET value = '30' WHERE setting = 'refresh_interval_minutes';"]},
+  {id:'ooo', t:'Fix the out-of-order count', k:'out of order ooo rooms repair count manager report',
+   s:['If the Discrepancies tab shows "Out-of-order rooms differ from the Manager Report" every day by about the same number, OPERA counts the last repair date differently. Switch the setting, then press Re-check now in the Control Panel.'],
+   c:["UPDATE hotel.forecast_settings SET value = '0' WHERE setting = 'ooo_end_inclusive';"]},
+  {id:'livecheck', t:'Check the live flash against OPERA\'s report', k:'live flash check reconcile verify accuracy', btn:'Check live flash vs OPERA report',
+   s:['Save OPERA\'s Manager Report and Financial Department Codes XML for any date into imports\\flash, load them, then run the check. It compares every line and transaction code and writes exports\\flash_check_<date>.txt.','Differences also appear on the Discrepancies tab and the Manager Flash tab.'],
+   c:['python load_flash_xml.py','python reconcile_flash.py']},
+  {id:'shortcut', t:'Create the desktop shortcut', k:'shortcut desktop control panel icon',
+   s:['Run once in PowerShell as administrator. Adds "Aedn Analytics" to every user\'s desktop on the server.'],
+   c:['powershell -ExecutionPolicy Bypass -File C:\\OperaAnalytics\\scripts\\create_shortcut.ps1']}
+];
+const taskHtml = t => `<details id="t-${t.id}" data-k="${esc((t.t+' '+t.k).toLowerCase())}"><summary><span>${esc(t.t)}</span>${t.btn?`<span class="tag">Button: ${esc(t.btn)}</span>`:''}</summary><div class="body"><ol class="steps">${t.s.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>${(t.c||[]).map(cmd).join('')}</div></details>`;
+document.getElementById('taskList').innerHTML = tasks.map(taskHtml).join('');
+
+const buttons = [
+  ['Open the dashboard','Opens Metabase in the browser at the executive dashboard.'],
+  ['Open the Reports menu','One click to every report: front desk lists, deposit ledger, pace, statistics, managers report, room status.'],
+  ['Metabase: status, start, stop, restart','Metabase runs in the background with no window. Check it, or start, stop or restart it (Control Panel run as administrator). Start and Restart open a progress window with the stage, Metabase's start-up percentage and the time so far; it closes when Metabase is up. Stop keeps it stopped, also after a reboot, until Start.'],
+  ['Open the Print portal','The staff printing page (http://<server>:8095). Staff log in with Metabase and see only the reports their group may open.'],
+  ['Budget by region (enter and load)','Opens the budget file in Excel, then checks and loads it.'],
+  ['Check monthly reports vs workbooks','Prints this month\'s figures next to the workbook figures (October 2026) with any differences.'],
+  ['Print a report','Any report from the Reports menu as a full PDF with charts and totals; choose the report and its filters.'],
+  ['Print front desk lists','Arrivals, guests in house or departures with names, read live from OPERA; the PDF opens to print.'],
+  ['Build the Reports menu','After an update. Opens a window asking for the Metabase login.'],
+  ['Collect OPERA info for new reports','Names-only file used to add Group Blocks, AR Aging, Changes Log and guest notes.'],
+  ['Refresh now','Re-reads future bookings from OPERA and rebuilds the forecast (about 30 seconds).'],
+  ['Manager Flash – load new files and print','Loads waiting XML files and opens the PDF; if none are waiting, offers the latest flash.'],
+  ['Executive Report','Latest or a chosen month; the PDF opens when done.'],
+  ['Catch up dates','Reloads chosen business dates from OPERA, then rebuilds.'],
+  ['Print the Manager Flash for a date','Any date already loaded.'],
+  ['Full daily load','Everything the 6:00 run does, now.'],
+  ['Rebuild the dashboard','After an update. Opens a window asking for the Metabase login.'],
+  ['Apply update','After installing a new pack: pauses the refresh, rebuilds everything, resumes. Run the Control Panel as administrator.'],
+  ['Rebuild figures only','Applies the warehouse SQL and rebuilds figures, nothing else.'],
+  ['Copy room keys now','Copies new Visionline key entries from OPERA (also runs with every refresh).'],
+  ['Check room key wording','Shows how OPERA words its key entries, words masked - for support.'],
+  ['Clear old history and logs','Shows what would be removed, then asks before removing it.'],
+  ['Collect OPERA info for support','Names-only file for support.']
+];
+document.getElementById('buttons').innerHTML = buttons.map(b => `<div class="card"><h3>${esc(b[0])}</h3><p>${esc(b[1])}</p></div>`).join('');
+
+const tabs = [
+  ['Summary','Last night vs the same weekday last year, month and fiscal year to date, short-form scorecard.','Chairman, GM, CFO'],
+  ['Occupancy','Weekly paid occupancy with date picker, best weeks and months, fiscal years compared.','Revenue, GM'],
+  ['Revenue','Room revenue by fiscal year and month, rate and revenue per room and per guest night.','CFO'],
+  ['Forecast & Pace','Next 7–90 nights, month-end and fiscal-year outlook, pace vs last year, demand alerts, deposits.','Revenue, Reservations'],
+  ['Guests & Markets','Guest regions, booking sources by category, segments, repeat guests, booking window.','Sales, Marketing'],
+  ['Travel Agents','Production by agent vs last year, agent bookings on the books, source-code mapping.','Sales, CFO'],
+  ['Operations','Housekeeping status now, rooms out of order, room types close to selling out, arrivals, departures, no-shows, cancellations and revenue lost.','Front office, Housekeeping, Reservations'],
+  ['Forecast Accuracy','How far the forecast missed by days ahead; how often actuals land inside the range.','Revenue'],
+  ['Manager Flash','The daily Manager Flash line by line, with change vs last year and the revenue check.','CFO, Accountant'],
+  ['Discrepancies','Items to review, the Resolve form and the review log.','CFO, Accountant, IT'],
+  ['Glossary','What every measure means.','Everyone']
+];
+document.getElementById('tabCards').innerHTML = tabs.map(t => `<div class="card"><h3>${esc(t[0])}</h3><p>${esc(t[1])}</p><div class="for">For: ${esc(t[2])}</div></div>`).join('');
+
+const checks = [
+  ['Night audit missing','High','A business date has no statistics in OPERA.','Audit failed or not closed. Fix in OPERA, then Catch up dates.','Night auditor / IT'],
+  ['OPERA vs warehouse','High','Rooms or room revenue differ from OPERA\'s Manager Report.','A correction after night audit. Catch up the date.','IT / Accountant'],
+  ['Flash does not add up','High','Revenue lines ≠ OPERA Total Revenue.','A new transaction code; assign it.','Accountant'],
+  ['Negative revenue day','High','Room or total revenue below zero.','Large reversal; confirm it.','Accountant'],
+  ['Nightly load stale','High','No successful nightly load for 30 hours.','Server or network; Full daily load and read the error.','IT'],
+  ['Flash not received','Medium','No Manager Flash files for a date.','OPERA export missed; run the two reports and save the XML.','Night auditor'],
+  ['Large adjustment','Medium','An "Adj" revenue code over $1,000 in a day.','Confirm approval and support.','Accountant'],
+  ['Refunds / paid-outs','Medium','Codes 7000–7050 over $5,000 in a day.','Match to approvals.','Accountant'],
+  ['Comp & house use spike','Medium','At least 15 rooms and double the 4-week average.','Confirm approvals.','Rooms Division / CFO'],
+  ['Data load failed','Medium','A load stopped with an error (last 3 days).','Read the message on the What ran tab.','IT'],
+  ['Paid rooms at $0','Low / Medium','Rooms not comp or house use, but no room revenue.','Rate code, package or routing; reservation numbers are listed.','Front office / Accountant'],
+  ['Rate swing','Low','Average rate more than 30% from the 4-week median.','Missing or duplicated room charges.','Accountant'],
+  ['Unmapped revenue code','Low','A revenue code not on any flash line.','Assign it to a line.','Accountant'],
+  ['Out-of-order count differs','Medium','Rooms out of order differ from OPERA\'s Manager Report.','If the gap repeats every day, change the out-of-order date setting (see How to…).','IT'],
+  ['Room type oversold','Medium','More bookings than available rooms of a type in the next 14 nights.','Plan upgrades or move bookings.','Reservations / Front office'],
+  ['Long out of order','Low','A room out of order for more than 30 days.','Confirm the repair plan.','Rooms Division / Engineering'],
+  ['Unmapped source code','Low','A booking source not in the category mapping.','Add it to the mapping.','Revenue / Reservations']
+];
+document.getElementById('checkRows').innerHTML = checks.map(c => `<tr><td><b>${esc(c[0])}</b></td><td class="p-${esc(c[1].split(' ')[0])}">${esc(c[1])}</td><td>${esc(c[2])}</td><td>${esc(c[3])}</td><td>${esc(c[4])}</td></tr>`).join('');
+
+const trouble = [
+  ['ModuleNotFoundError: No module named \'oracledb\' (or psycopg, reportlab)','Python cannot find its libraries. Run Setup.exe again (Repair) - it reinstalls them; or use the Control Panel.',['cd C:\\OperaAnalytics\\scripts']],
+  ['password authentication failed for user "opera_etl"','The program account\'s password does not match PostgreSQL. Open the setup wizard, step 4 (Analytics database), and press Check and continue: it sets the password again from the encrypted store (it only needs the PostgreSQL administrator password). Never send a password in chat.',[]],
+  ['.env not found / settings missing','Windows may have saved it as .env.txt. Check and rename.',['Get-ChildItem C:\\OperaAnalytics\\config -Force','Rename-Item C:\\OperaAnalytics\\config\\.env.txt .env']],
+  ['Cannot reach Metabase / the page does not load','Check Metabase in the Control Panel (Metabase: status, start, stop, restart) or with the command below. Metabase runs in the background as the task "OPERA Analytics Metabase" and starts with Windows; starting takes 1-3 minutes. Its settings are in PostgreSQL (metabase_app_db).',['powershell -ExecutionPolicy Bypass -File C:\\OperaAnalytics\\scripts\\metabase_service.ps1 status','powershell -ExecutionPolicy Bypass -File C:\\OperaAnalytics\\scripts\\metabase_service.ps1 restart']],
+  ['Build the Reports menu (or Rebuild the dashboard) seems to hang','It is waiting for the Metabase e-mail and password. The question is hidden if the output goes to a file or through Tee-Object, and Windows pauses a program when you click inside its window (title starts with "Select" - press Esc). Run it plainly.',['python build_reports.py']],
+  ['Guest lists folder empty / live reports greyed out','Metabase cannot reach OPERA (Oracle driver missing in C:\\Metabase\\plugins, or Metabase not restarted after adding it), or the DBA script 03e was not run. Fix, restart Metabase, then Build the Reports menu again.',[]],
+  ['Print portal: "Metabase is not answering" or no reports listed','Start Metabase first; the portal starts two minutes after Windows to give Metabase time. No reports = Build the Reports menu has not been run, or the person\'s Metabase group has no access (Admin › Permissions).',['Start-ScheduledTask -TaskName "OPERA Analytics Print Portal"']],
+  ['ORA-01017 / ORA-12541 / cannot connect to OPERA','Wrong Oracle password, or the OPERA server or listener is down. Check with IT; then run check_ro_access.py.',['python check_ro_access.py']],
+  ['ORA-00942: table or view does not exist','The read-only account lacks a SELECT grant. The DBA runs the grant on the OPERA server.',[]],
+  ['The Manager Flash did not appear','Check C:\\OperaAnalytics\\imports\\flash: files waiting = press Manager Flash in the Control Panel and read the message; no files = OPERA\'s export did not run (see How to… night audit failed).',[]],
+  ['Numbers differ from the OPERA Manager Report','Usually a correction after night audit. Catch up the date; the OPERA vs warehouse check will clear.',['python extract_stat_daily.py --from 2026-11-20 --to 2026-11-20']],
+  ['Scheduled task "Last Result" is not 0','Open the Control Panel, What ran tab: the failed row shows the reason. Logs are in C:\\OperaAnalytics\\logs.',['schtasks /query /tn "OPERA Analytics - ETL" /v /fo LIST | Select-String "Last Run Time|Last Result"']],
+  ['SP2-0734: unknown command (SQL*Plus)','SQL*Plus needs @ and a full path to run a file on the OPERA server, or paste the statements directly.',['@C:\\temp\\03b_oracle_account_names_view.sql']],
+  ['The Resolve form is missing on the dashboard','This Metabase refused actions. Use the Control Panel\'s Discrepancies tab, or switch on Model actions for the database (Admin › Databases) and rebuild the dashboard.',[]],
+  ['Agents show as "Profile #12345"','Agent names are missing: run extract_accounts.py; if it says the view is not available, the DBA re-runs 03b on the OPERA server.',['python extract_accounts.py']]
+];
+document.getElementById('troubleList').innerHTML = trouble.map(t => `<details data-k="${esc((t[0]+' '+t[1]).toLowerCase())}"><summary><span>${esc(t[0])}</span></summary><div class="body"><p>${esc(t[1])}</p>${t[2].map(cmd).join('')}</div></details>`).join('');
+
+const gloss = [
+  ['Paid occupancy','Rooms sold to paying guests (occupied less complimentary and house use) ÷ 280.'],
+  ['Total occupancy','All occupied rooms incl. comp and house use ÷ 280. Matches the OPERA Manager Report.'],
+  ['Average rate per paid room (ADR)','Room revenue ÷ paid room nights, before travel-agent commission.'],
+  ['RevPAR / TRevPAR','Room revenue / total revenue ÷ all 280 rooms.'],
+  ['On the books','Confirmed reservations already in OPERA for a future night.'],
+  ['Forecast and likely range','On the books plus the bookings that usually still arrive; eight in ten nights finish inside the range.'],
+  ['STLY','Same time last year: what was on the books at this point last year.'],
+  ['Fiscal year','1 June – 31 May (FY2026/27). The Manager Flash uses OPERA\'s calendar year to date.'],
+  ['Booking source (category)','Hotel Direct (DIRHTL), ReservHotel (DIRCRS), Groups (any group block), Tour Operator by region.'],
+  ['Issue key','The unique name of a discrepancy, used to record a decision on it.'],
+  ['Nights in month','The nights OPERA\'s night audit counted inside the month. A stay from 29 Sep to 3 Nov counts the nights 1-31 Oct in October; check-in and check-out are cut to 1 Oct and 1 Nov automatically.'],
+  ['True revenue','The nightly rate for each paid night, including the $4 GCT per room per night; untaxed rate codes (e.g. GRP26NET20) use posted room revenue.']
+];
+document.getElementById('glossRows').innerHTML = gloss.map(g => `<tr><td><b>${esc(g[0])}</b></td><td>${esc(g[1])}</td></tr>`).join('');
+
+// --- finder: chips + search over tasks and problems
+const quick = ['flash','print portal','monthly','night audit failed','discrepancy','executive report','budget','support'];
+document.getElementById('chips').innerHTML = quick.map(q => `<button type="button" class="chip" data-q="${esc(q)}">${esc(q[0].toUpperCase()+q.slice(1))}</button>`).join('');
+const answer = document.getElementById('answer'), q = document.getElementById('q');
+function find(term){
+  term = term.trim().toLowerCase();
+  if(!term){answer.className='answer';answer.innerHTML='';return}
+  const words = term.split(/\s+/);
+  const score = t => words.filter(w => (t.t+' '+t.k).toLowerCase().includes(w)).length;
+  const best = tasks.map(t => [score(t), t]).filter(x => x[0]).sort((a,b) => b[0]-a[0]);
+  if(!best.length){
+    const tr = trouble.find(t => words.every(w => (t[0]+' '+t[1]).toLowerCase().includes(w)));
+    answer.className='answer on';
+    answer.innerHTML = tr ? `<h3>${esc(tr[0])}</h3><p>${esc(tr[1])}</p>${tr[2].map(cmd).join('')}` :
+      `<p>Nothing matched “${esc(term)}”. Try another word, or see <a href="#trouble">If something is wrong</a>.</p>`;
+    return;
+  }
+  const t = best[0][1];
+  answer.className='answer on';
+  answer.innerHTML = `<h3>${esc(t.t)}</h3><ol class="steps">${t.s.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>${(t.c||[]).map(cmd).join('')}`+
+    (best.length>1?`<p style="margin:8px 0 0;font-size:14px">Also: ${best.slice(1,4).map(b=>`<a href="#t-${b[1].id}" data-open="t-${b[1].id}">${esc(b[1].t)}</a>`).join(' · ')}</p>`:'');
+}
+q.addEventListener('input', () => find(q.value));
+document.getElementById('chips').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if(b){ q.value = b.dataset.q; find(q.value); } });
+
+// filters
+function filt(inputId, listId){
+  const inp = document.getElementById(inputId), list = document.getElementById(listId);
+  inp.addEventListener('input', () => { const w = inp.value.trim().toLowerCase();
+    for(const d of list.querySelectorAll('details')){ const hit = !w || d.dataset.k.includes(w); d.classList.toggle('hide', !hit); if(w && hit) d.open = true; } });
+}
+filt('tq','taskList'); filt('xq','troubleList');
+document.getElementById('openAll').addEventListener('click', e => { const ds = document.querySelectorAll('#taskList details'); const open = ![...ds].every(d => d.open); ds.forEach(d => d.open = open); e.target.textContent = open ? 'Close all' : 'Open all'; });
+
+// copy buttons and "also" links
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-copy]');
+  if(b){ const t = b.dataset.copy; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1400); }).catch(() => { b.textContent = 'Select text'; }); }
+  const a = e.target.closest('[data-open]'); if(a){ const d = document.getElementById(a.dataset.open); if(d) d.open = true; }
+});
+
+// --- flow picture
+const svg = document.getElementById('flow'), cap = document.getElementById('figcap');
+const nodes = [
+  {id:'opera', x:.04, y:.38, w:.2, label:'OPERA', sub:'live, read-only', info:'OPERA PMS on the OPERA server. Read with a SELECT-only account; night audit statistics, bookings, agent names. Nothing is written back.'},
+  {id:'xml', x:.04, y:.72, w:.2, label:'Flash XML', sub:'after night audit', info:'OPERA saves the Manager Report and Financial Department Codes files after night audit into imports\\flash.'},
+  {id:'wh', x:.39, y:.52, w:.22, label:'Warehouse', sub:'PostgreSQL', info:'opera_analytics on the analytics server: copies of the figures, the forecast and the discrepancy checks. Refreshed every 15 minutes and fully after 6:00.'},
+  {id:'dash', x:.76, y:.14, w:.21, label:'Dashboard', sub:'Metabase, 11 tabs', info:'The browser dashboard for management. Includes the Manager Flash and Discrepancies tabs with the Resolve form.'},
+  {id:'pdf', x:.76, y:.44, w:.21, label:'PDF reports', sub:'Flash · Executive', info:'Manager Flash every day and the Executive Report monthly, in C:\\OperaAnalytics\\reports.'},
+  {id:'cp', x:.76, y:.74, w:.21, label:'Control Panel', sub:'buttons on the server', info:'One window to refresh, print, catch up dates, clear discrepancies and see what ran.'}
+];
+const links = [['opera','wh'],['xml','wh'],['wh','dash'],['wh','pdf'],['wh','cp']];
+let sel = 'wh';
+const draw = () => {
+  const W = svg.clientWidth, H = svg.clientHeight, small = W < 520, bh = small ? 50 : 58;
+  const box = n => ({x:n.x*W, y:n.y*H - bh/2, w:n.w*W, h:bh});
+  const by = Object.fromEntries(nodes.map(n => [n.id, box(n)]));
+  const paths = links.map(([a,b]) => { const A = by[a], B = by[b]; const x1 = A.x + A.w, y1 = A.y + A.h/2, x2 = B.x, y2 = B.y + B.h/2, mx = (x1 + x2)/2;
+    const on = sel === a || sel === b;
+    return `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke="${on ? '#ff5c8a' : '#8fd3ff'}" stroke-opacity="${on ? 1 : .45}" stroke-width="${on ? 3 : 2}"/>`+
+      `<circle r="4" fill="${on ? '#ff5c8a' : '#8fd3ff'}"><animateMotion dur="${on ? '1.6s' : '3s'}" repeatCount="indefinite" path="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}"/></circle>`; }).join('');
+  const boxes = nodes.map(n => { const b = by[n.id], on = n.id === sel;
+    return `<g class="node" tabindex="0" role="button" aria-label="${esc(n.label)}" data-id="${n.id}">
+      <rect x="${b.x+3}" y="${b.y+5}" width="${b.w}" height="${b.h}" rx="10" fill="#061a2e"/>
+      <rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="10" fill="${on ? '#ffffff' : '#123a63'}" stroke="${on ? '#ff5c8a' : '#2f5f8f'}" stroke-width="${on ? 2.5 : 1}"/>
+      <rect x="${b.x}" y="${b.y}" width="${b.w}" height="3" rx="1.5" fill="${on ? '#ff5c8a' : '#8fd3ff'}" opacity=".9"/>
+      <text x="${b.x + b.w/2}" y="${b.y + (small ? 22 : 25)}" text-anchor="middle" font-size="${small ? 13 : 15}" font-weight="700" fill="${on ? '#0a2540' : '#ffffff'}">${esc(n.label)}</text>
+      ${small ? '' : `<text x="${b.x + b.w/2}" y="${b.y + 44}" text-anchor="middle" font-size="12" fill="${on ? '#4b5d73' : '#a9cfee'}">${esc(n.sub)}</text>`}</g>`; }).join('');
+  svg.innerHTML = paths + boxes;
+};
+const pick = id => { sel = id; const n = nodes.find(x => x.id === id); cap.textContent = n.label + ': ' + n.info; draw(); };
+svg.addEventListener('click', e => { const g = e.target.closest('.node'); if(g) pick(g.dataset.id); });
+svg.addEventListener('keydown', e => { const g = e.target.closest('.node'); if(g && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); pick(g.dataset.id); } });
+const flowRO = new ResizeObserver(draw); flowRO.observe(svg);
+pick('wh');
+
+// open a task from the address (#t-flash etc.)
+const openHash = () => { const d = location.hash && document.getElementById(location.hash.slice(1)); if(d && d.tagName === 'DETAILS') d.open = true; };
+window.addEventListener('hashchange', openHash); openHash();
+}
+</script>
+</body>
+</html>

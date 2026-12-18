@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/Aedn-Technologies/aedn-analytics/security/policy
+    about: Please report security problems privately, not as an issue.
+  - name: Installation or support for your hotel
+    url: mailto:hello@aedntech.com
+    about: Paid installation, support and custom reports.

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aedn Analytics - Access Review</title><style>
+:root{color-scheme:light;--ink:#0a2540;--soft:#4b5d73;--line:#dce5ef;--card:#f4f8fc;--sea:#0a2540;--pink:#c2185b}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,Arial,sans-serif;background:#fff}
+header{background:var(--sea);color:#fff;padding:28px max(5vw,16px)}header h1{margin:0 0 4px;font-weight:400;font-size:30px}
+header p{margin:0;color:#cfe6f7}main{max-width:980px;margin:0 auto;padding:24px max(4vw,16px) 60px}
+h2{font-size:20px;margin:30px 0 8px;border-bottom:2px solid var(--line);padding-bottom:4px}h3{font-size:16px;margin:18px 0 6px}
+table{border-collapse:collapse;width:100%;margin:8px 0 14px;font-size:14px}th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:var(--card)}code{background:#eaf2fa;padding:1px 4px;border-radius:4px;font-size:13px}pre{background:#eaf2fa;padding:10px 12px;border-radius:6px;overflow-x:auto;font-size:13px}
+.meta{color:var(--soft);font-size:13px}.note{border-left:4px solid var(--pink);background:#fff5f8;padding:8px 12px;margin:10px 0}
+footer{color:#9aa6b2;font-size:12px;text-align:center;margin-top:40px}
+@media print{header{background:#fff;color:var(--ink);border-bottom:2px solid var(--ink)}header p{color:var(--soft)}a{color:inherit}}
+</style></head><body>
+<header><h1>Access Review</h1><p>Aedn Analytics v9.2.21 · quarterly procedure</p></header>
+<main>
+<p class="meta">When: first week of March, June, September and December, and whenever a manager leaves. Takes about 15 minutes for the administrator plus a few minutes per department head.</p>
+
+<h2>Steps</h2>
+<ol>
+<li><b>Export the list.</b> On the analytics server:
+<pre>cd C:\OperaAnalytics\scripts
+python access_review.py</pre>
+It writes <code>C:\OperaAnalytics\exports\access_review_&lt;date&gt;.csv</code>, one row per person. Nothing is changed.</li>
+<li><b>Send each department head their people.</b> Open the CSV in Excel, filter by group, and send each head the rows for their team.</li>
+<li><b>Department heads confirm.</b> They fill in <i>Keep access? (Y/N)</i> and <i>Reviewed by</i>, paying attention to the column <i>Live guest lists (guest names)</i>.</li>
+<li><b>Remove what is no longer needed.</b> In Metabase: Admin &gt; People. Deactivate leavers, and remove people from groups they no longer need. The Print portal follows automatically, including print sets: shared sets only print the reports each person is allowed (checked at every print). Print sets are listed in <code>config\print_sets.json</code> (owner, shared or private, reports and filters - no guest data).</li>
+<li><b>File the record.</b> Save the completed CSV in <code>C:\OperaAnalytics\exports\access_reviews\</code> with the date. Keep at least two years.</li>
+</ol>
+
+<h2>What the columns mean</h2>
+<table><tr><th>Column</th><th>Meaning</th></tr>
+<tr><td>Active</td><td>Whether the account can log in.</td></tr>
+<tr><td>Administrator</td><td>Full access to everything, including settings. Keep to the systems administrator and one deputy.</td></tr>
+<tr><td>Groups</td><td>Metabase groups the person belongs to (they decide access).</td></tr>
+<tr><td>Last Metabase login</td><td>Accounts not used for 90 days are candidates for removal.</td></tr>
+<tr><td>Dashboard / Reports</td><td>View, Edit or No access to the Executive Dashboard and the Reports menu (figures only, no guest names).</td></tr>
+<tr><td>Live guest lists (guest names)</td><td>Access to all live OPERA reports: those with guest names (arrivals, in house, departures, rooming, cancellations, no-shows, notes, deposits, birthdays, top repeat guests) and the live finance reports (trial balance, cashier, night audit, comps, changes log).</td></tr>
+<tr><td>Live OPERA connection</td><td>Whether reports can read OPERA live for this person.</td></tr>
+<tr><td>Last print (portal)</td><td>Last successful print in the Print portal.</td></tr>
+</table>
+
+<h2>Rules of thumb</h2>
+<ul>
+<li>The approved groups and what each may open are in <a href="roles_and_access.html">Roles and access</a> (v9.2.21, 76 reports). Review each person against it every quarter.</li>
+<li>Report folders under <i>Example Bay Resort Reports</i>: <i>Revenue and performance</i>, <i>Operations</i>, <i>Front office - guest names</i>, <i>Finance</i>, <i>Security and systems</i>; plus <i>Finance controls</i> (Print portal gates).</li>
+<li>Guest names: front office, reservations, housekeeping, sales, auditors and the managers who need them. Not finance-only or marketing-only users.</li>
+<li>Finance (including Channel Value and commission): finance and accounting, the revenue manager, the GM and department managers.</li>
+<li>Never the same person in a Recon group and a Verify group. <i>All Users</i> has no access to the report folders.</li>
+<li>Shared logins are not allowed: one person, one account.</li>
+</ul>
+<footer>Aedn Analytics v9.2.21 · Access Review</footer>
+</main></body></html>
