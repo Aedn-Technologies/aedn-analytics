@@ -1,4 +1,4 @@
-# Aedn Analytics report catalogue (v9.2.21)
+# Aedn Analytics report catalogue (v9.2.23)
 
 76 reports for hotels running OPERA PMS on-premises (OPERA PMS 5.6.x.x on-premises, verified on 5.6.19.x with Oracle Database 12.2; not OPERA Cloud): 41 from the history warehouse (refreshed every 15 minutes and after night audit) and 35 read live from OPERA when opened. Every report opens in Metabase and prints from the Print portal.
 

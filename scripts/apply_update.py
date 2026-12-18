@@ -159,6 +159,20 @@ def main():
                              + "\nFix the backup (setup step 12), or run  python apply_update.py --no-backup  to update "
                                "without one.")
         print("  " + ((r.stdout or "").strip().splitlines() or ["backup done"])[-1])
+    try:   # upgrade from 8.x: objects the older version made as postgres belong to the loader account (as in a new install)
+        import common
+        import schema_catchup
+        import psycopg
+        sup = common.setting("PG_SUPERUSER_PASSWORD")
+        if sup:
+            with psycopg.connect(host=os.getenv("PG_HOST", "localhost"), port=os.getenv("PG_PORT", "5432"),
+                                 dbname=os.getenv("PG_DATABASE", "opera_analytics"), user="postgres", password=sup,
+                                 autocommit=True) as c:
+                n = schema_catchup.owner_fix(c, os.getenv("PG_USER", "opera_etl"))
+                if n:
+                    print(f"  {n} warehouse objects made by an older version now belong to the loader account")
+    except Exception as e:  # noqa: BLE001 - never stops the update: the SQL steps below say so if it matters
+        print(f"  (note) warehouse ownership not checked: {str(e).splitlines()[0][:200]}")
     try:                                   # 8.x print sets: one merged PDF (without it the portal sends a .zip)
         import pypdf  # noqa: F401
     except ImportError:

@@ -14,7 +14,7 @@ footer{color:#9aa6b2;font-size:12px;text-align:center;margin-top:40px}
 
 svg text{font-family:"Segoe UI",Arial,sans-serif}
 </style></head><body>
-<header><h1>Admin Guide and Architecture</h1><p>Aedn Analytics v9.2.21 · for the systems administrator</p></header>
+<header><h1>Admin Guide and Architecture</h1><p>Aedn Analytics v9.2.23 · for the systems administrator</p></header>
 <main>
 <p class="meta">OPERA PMS 5.6.x.x on-premises, verified on 5.6.19.x (Oracle 12.2) · OPERA Cloud not supported · Analytics folder C:\OperaAnalytics · Metabase folder C:\Metabase. The user manual (docs\manual.html) covers reading and printing reports; this guide covers running the system.</p>
 
@@ -27,8 +27,8 @@ and in OPERA the account <code>OPERA_ANALYTICS_RO</code> and the <code>V_ANALYTI
 <ol>
 <li>Read <code>docs\BEFORE_YOU_INSTALL.txt</code>: server 4 cores / 16 GB / 100 GB free (200 GB recommended), administrator rights, OPERA host, port and service, the read-only account from the DBA kit, and the OPERA licence confirmation.</li>
 <li>Software (all inside Setup.exe, nothing to install first, no internet on the server): PostgreSQL 16 with pgAdmin 4; Python 3.12 64-bit with oracledb, psycopg, python-dotenv, openpyxl, reportlab, matplotlib, pywin32; Eclipse Temurin Java 21 runtime; Metabase (open source, v0.65.7.2 in the published installer); Caddy 2 (HTTPS); Oracle JDBC driver ojdbc8 19.x; Oracle Instant Client 19 only for Oracle 11.2. Ports: server to OPERA 1521; staff PCs to server 443 and 8443 (HTTPS), 3000 and 8095 (same without HTTPS); 5432 and 8099 this server only. Building Setup.exe yourself: Inno Setup 6 and Python 3.12 on a Windows 10/11 PC with internet (installer\README_BUILD.md).</li>
-<li>Upgrade from 8.x: before each warehouse SQL file runs, tables made by the older version get the columns this version uses (scripts\schema_catchup.py; columns are only added, never dropped or changed). Step 4 also gives Metabase's database and its tables to the account Metabase signs in with (metabase_app).</li>
-<li>Run <b>Aedn_Analytics_Setup_9.2.21.exe</b> as administrator. Tick the four licence confirmations, choose the PostgreSQL administrator password (not asked when the server already has PostgreSQL: any version found is used, never a second one installed). The page <i>What Setup will do</i> lists what is already on the server with its version: anything the same or newer is kept, only an older one is updated. Setup installs PostgreSQL 16, Python 3.12, Java 21, Metabase and the HTTPS server, then opens the setup wizard. On an existing installation it upgrades in place: settings kept, passwords moved from <code>.env</code> into the encrypted store.</li>
+<li>Upgrade from 8.x: before each warehouse SQL file runs, tables made by the older version get the columns this version uses (scripts\schema_catchup.py; columns are only added, never dropped or changed; an older function that clashes with a new optional parameter is renamed to &lt;name&gt;_old_v8, never dropped). Step 4 also gives Metabase's database and its tables to the account Metabase signs in with (metabase_app).</li>
+<li>Run <b>Aedn_Analytics_Setup_9.2.23.exe</b> as administrator. Tick the four licence confirmations, choose the PostgreSQL administrator password (not asked when the server already has PostgreSQL: any version found is used, never a second one installed). The page <i>What Setup will do</i> lists what is already on the server with its version: anything the same or newer is kept, only an older one is updated. Setup installs PostgreSQL 16, Python 3.12, Java 21, Metabase and the HTTPS server, then opens the setup wizard. On an existing installation it upgrades in place: settings kept, passwords moved from <code>.env</code> into the encrypted store.</li>
 <li>The wizard (<code>http://127.0.0.1:8099</code>, this server only; Start menu &gt; Aedn Analytics &gt; Setup wizard) runs 14 steps in order. Each shows green, amber or red; red must be fixed, amber needs a reason typed in. It can be closed and reopened; it resumes where it stopped.
 <table><tr><th>Stage</th><th>What it does and checks</th></tr>
 <tr><td>1 Licences and pre-flight</td><td>Licence boxes; CPU, memory, disk, administrator, pending restart, ports, OPERA reachable; 64-bit Windows, Windows region (Oracle refuses some regions with ORA-12705, e.g. English (Jamaica): Metabase is started with English (US) settings, so this is handled) and User Account Control</td></tr>
@@ -219,5 +219,5 @@ copy C:\OperaAnalytics\config\.env D:\Backups\  (keep this copy as protected as 
 <li>Monthly: look through logs\ for ERROR lines; archive old logs.</li>
 <li>Yearly: review the Data and Security Policy.</li>
 </ul>
-<footer>Aedn Analytics 9.2.21 · Admin Guide and Architecture</footer>
+<footer>Aedn Analytics 9.2.23 · Admin Guide and Architecture</footer>
 </main></body></html>

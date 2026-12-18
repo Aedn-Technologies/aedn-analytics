@@ -406,39 +406,8 @@ def pg(user, password, db="postgres", host="localhost", port=5432):
     return psycopg.connect(host=host, port=int(port), user=user, password=password, dbname=db, autocommit=True)
 
 
-OWNER_FIX = """
-DO $$
-DECLARE r record; n int := 0;
-BEGIN
-  IF (SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = current_database()) <> 'metabase_app' THEN
-    EXECUTE 'ALTER DATABASE ' || quote_ident(current_database()) || ' OWNER TO metabase_app'; n := n + 1;
-  END IF;
-  FOR r IN SELECT nspname FROM pg_namespace WHERE nspname NOT LIKE 'pg\\_%' AND nspname <> 'information_schema'
-                                              AND pg_get_userbyid(nspowner) <> 'metabase_app' LOOP
-    EXECUTE format('ALTER SCHEMA %I OWNER TO metabase_app', r.nspname); n := n + 1;
-  END LOOP;
-  FOR r IN SELECT c.relkind, n2.nspname, c.relname FROM pg_class c JOIN pg_namespace n2 ON n2.oid = c.relnamespace
-           WHERE n2.nspname NOT LIKE 'pg\\_%' AND n2.nspname <> 'information_schema' AND c.relkind IN ('r','v','m','S','p')
-             AND pg_get_userbyid(c.relowner) <> 'metabase_app'
-             AND NOT (c.relkind = 'S' AND EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = c.oid AND d.deptype IN ('a','i')))
-             AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = c.oid AND d.deptype = 'e') LOOP
-    EXECUTE format(CASE r.relkind WHEN 'S' THEN 'ALTER SEQUENCE %I.%I OWNER TO metabase_app'
-                                  WHEN 'v' THEN 'ALTER VIEW %I.%I OWNER TO metabase_app'
-                                  WHEN 'm' THEN 'ALTER MATERIALIZED VIEW %I.%I OWNER TO metabase_app'
-                                  ELSE 'ALTER TABLE %I.%I OWNER TO metabase_app' END, r.nspname, r.relname);
-    n := n + 1;
-  END LOOP;
-  FOR r IN SELECT p.oid::regprocedure AS sig, p.prokind FROM pg_proc p JOIN pg_namespace n2 ON n2.oid = p.pronamespace
-           WHERE n2.nspname NOT LIKE 'pg\\_%' AND n2.nspname <> 'information_schema' AND p.prokind IN ('f','p')
-             AND pg_get_userbyid(p.proowner) <> 'metabase_app'
-             AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e') LOOP
-    EXECUTE format(CASE r.prokind WHEN 'p' THEN 'ALTER PROCEDURE %s OWNER TO metabase_app'
-                                  ELSE 'ALTER FUNCTION %s OWNER TO metabase_app' END, r.sig);
-    n := n + 1;
-  END LOOP;
-  PERFORM set_config('aedn.mb_owner_fixed', n::text, false);
-END $$;
-"""
+from schema_catchup import OWNER_FIX  # noqa: E402 - shared with apply_update.py (objects of an older version)
+
 
 
 def stage_database(st, form):

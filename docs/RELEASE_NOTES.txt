@@ -2,6 +2,20 @@ Aedn Analytics - release notes (formerly OPERA Analytics)
 ==============================================================================
 One version number everywhere: scripts\version.py (reports, Control Panel, setup wizard footer, Setup.exe name).
 
+9.2.23  (18 Dec 2026)
+ * Apply update also hands objects an older version made under another account to the loader account (as setup
+   step 4 does), so an upgraded server does not depend on step 4 having been run again.
+ * Checked against the property's own warehouse structure (schema only, no data): setup step 4, then every warehouse
+   SQL file as Apply update runs them, twice; then all 216 warehouse report queries, 180 dashboard queries and the
+   138 live report queries - all pass. The loader account can back up and write to every table afterwards.
+
+9.2.22  (18 Dec 2026)
+ * Fix (upgrade from 8.x): Apply update stopped at 07_executive_analytics.sql with "function hotel.fy_label(date) is
+   not unique". 8.9 left fy_label(date); 9.x has fy_label(date, resort) with the resort optional, so a call with one
+   date matched both. Before each warehouse SQL file runs, an older function that a call to the new one would also
+   match is renamed to <name>_old_v8 - never dropped, so anything of the older version that still uses it keeps
+   working. Tested with 8.9-style fy_label(date) and refresh_forecast() and a view that uses the old one.
+
 9.2.21  (18 Dec 2026)
  * Setup wizard, report build (Metabase step): the progress bar now counts and names what is being built, live:
    "Reports menu and reports - Report 12 of 76: Arrivals today", then "Executive Dashboard - Chart 37 of 91:
