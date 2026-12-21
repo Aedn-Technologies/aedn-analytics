@@ -58,7 +58,7 @@ BEGIN
   END LOOP;
   SELECT COUNT(*) INTO n FROM dba_tab_privs WHERE grantee = acc AND privilege IN ('SELECT', 'READ');
   DBMS_OUTPUT.PUT_LINE('INFO  ' || n || ' objects readable in total');
-  FOR t IN (SELECT column_value t FROM TABLE(sys.odcivarchar2list('V_ANALYTICS_GUEST', 'V_ANALYTICS_BIRTHDAYS'))) LOOP
+  FOR t IN (SELECT column_value t FROM TABLE(sys.odcivarchar2list('V_ANALYTICS_GUEST', 'V_ANALYTICS_BIRTHDAYS', 'V_ANALYTICS_GUEST_EMAIL'))) LOOP
     SELECT COUNT(*) INTO n FROM dba_tab_privs WHERE grantee = acc AND table_name = t.t;
     DBMS_OUTPUT.PUT_LINE('INFO  optional ' || t.t || ': ' || CASE WHEN n > 0 THEN 'granted' ELSE 'not granted' END);
   END LOOP;

@@ -12,7 +12,8 @@ What Aedn Analytics gets
     OPERA.V_ANALYTICS_* views that show only the columns needed from tables it must not read in full.
   * Never: guest profiles (NAME), card or payment data (NAME$_CREDIT_CARD), SELECT ANY TABLE, DBA.
   * Optional, asked in step 2: G guest last/first name and VIP code for on-screen front-desk lists;
-    B birthday as month+day (no year) for duplicate-profile matching; D data dictionary role for diagnostics.
+    B birthday as month+day (no year) for duplicate-profile matching; D data dictionary role for diagnostics;
+    E guest e-mail address only, for the Guest Communication List (concierge letters; read live, never stored).
 
 Before you start
   [ ] Written OK from the hotel that read-only access is allowed under its OPERA licence and support terms.
@@ -23,7 +24,8 @@ Steps (SQL*Plus)
   sqlplus / as sysdba                              (or: sqlplus sys@<OPERA PDB> as sysdba)
   SHOW USER                                        must say: USER is "SYS"  - every script checks this too
   @01_create_account.sql                           account name + password (typed hidden)
-  @02_grants_and_views.sql                         answers G / B / D; safe to run again at any time
+  @02_grants_and_views.sql                         answers G / B / D / E; safe to run again at any time
+  (after an update: replace the whole C:\dba_kit folder with the new one first, so the new script runs)
   @03_verify.sql                                   must end with RESULT: PASS
 
 Send to the Aedn Analytics admin

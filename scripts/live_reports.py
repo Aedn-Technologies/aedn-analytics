@@ -31,6 +31,7 @@ TABLES = ["RESERVATION_NAME", "RESERVATION_DAILY_ELEMENTS", "RESERVATION_DAILY_E
           "ROOM_REPAIRS", "V_ANALYTICS_BLOCKS", "V_ANALYTICS_BLOCK_DETAIL", "V_ANALYTICS_AR_ACCOUNTS", "AR$_ACCOUNT_TYPES",
           "AR_INVOICE_HEADER", "V_ANALYTICS_RESV_ALERTS", "RESERVATION_COMMENT", "RESERVATION_SPECIAL_REQUESTS",
           "SPECIAL_REQUESTS",   # 9.2.24: special request codes and descriptions (DBA script 02)
+          "V_ANALYTICS_GUEST_EMAIL", "NAME_PHONE",   # 9.2.28: guest e-mail (DBA script 02 option E, or NAME_PHONE)
           "GUEST_RSV_TRACES", "GUEST_TRACES", "NAME$PREFERENCES", "V_ANALYTICS_WORK_ORDERS", "ROOM_MAINTENANCE",
           "MAINTANENCE_CODES", "RESERVATION_STAT_DAILY", "RESERVATION_ACTION", "FIN$_TRAN_ACTION", "V_ANALYTICS_USERS",
           # 8.x (DBA scripts 03i and, optional, 03j)
@@ -572,30 +573,19 @@ def special_requests_sql(p: Probe, from_line: str, to_line: str, code_line: str,
       from_line / to_line - arrival dates (both the business date when empty)
       code_line           - one special request code, or 'ALL'
       show_line           - 'ARRIVING IN THE PERIOD' (default) or 'IN HOUSE NOW' (the dates are then not used)
-    Arriving: every status but cancelled, no-show and waitlist. In house: checked in and due out."""
+    Arriving: every status but cancelled, no-show and waitlist. In house: checked in and due out.
+    9.2.29: the arrival window is a plain expression on OPERA's indexed arrival date (no CTE), so Oracle reads only
+    the reservations in the window."""
     last, first, _vip, gjoin, _a, _b, _n = _resv_common(p)
     srq = p.cols.get("SPECIAL_REQUESTS", {})
     desc = "sr.DESCRIPTION" if "DESCRIPTION" in srq else "CAST(NULL AS VARCHAR2(80))"
-    ih = "q.SHOW_V LIKE 'IN HOUSE%'"
-    return f"""WITH q AS (
-  SELECT x.BD, x.D_FROM, x.D_TO, x.SHOW_V, x.CODE_V,
-         CASE WHEN x.SHOW_V LIKE 'IN HOUSE%' THEN x.BD - 365 ELSE x.D_FROM END AS A_FROM,
-         CASE WHEN x.SHOW_V LIKE 'IN HOUSE%' THEN x.BD + 1 ELSE x.D_TO + 1 END AS A_TO
-  FROM (SELECT TRUNC({BUSINESS_DATE}) AS BD,
-               TRUNC(
-{from_line}
-               ) AS D_FROM,
-               TRUNC(
-{to_line}
-               ) AS D_TO,
-               UPPER(
-{show_line}
-               ) AS SHOW_V,
-               UPPER(TRIM(
-{code_line}
-               )) AS CODE_V
-        FROM dual) x)
-SELECT * FROM (
+    bd = f"TRUNC({BUSINESS_DATE})"
+    ih = f"UPPER(\n{show_line}\n) LIKE 'IN HOUSE%'"
+    lo = f"CASE WHEN {ih} THEN {bd} - 365 ELSE TRUNC(\n{from_line}\n) END"
+    hi = f"CASE WHEN {ih} THEN {bd} + 1 ELSE TRUNC(\n{to_line}\n) + 1 END"
+    code = f"UPPER(TRIM(\n{code_line}\n))"
+    arr = _arr_col(p)
+    return f"""SELECT * FROM (
 SELECT e.ROOM AS "Room",
        TRIM({last} || CASE WHEN {first} IS NOT NULL THEN ', ' || {first} END) AS "Guest name",
        dn.ADULTS AS "Adults",
@@ -605,62 +595,223 @@ SELECT e.ROOM AS "Room",
        sr.SPECIAL_REQUEST AS "Special request",
        {desc} AS "Description",
        n.RESV_STATUS AS "Status"
-FROM {S}.RESERVATION_SPECIAL_REQUESTS s
-CROSS JOIN q
+FROM {S}.RESERVATION_NAME n
+JOIN {S}.RESERVATION_SPECIAL_REQUESTS s ON s.RESORT = n.RESORT AND s.RESV_NAME_ID = n.RESV_NAME_ID
 JOIN {S}.SPECIAL_REQUESTS sr ON sr.SPECIAL_REQUEST_ID = s.SPECIAL_REQUEST_ID
-JOIN {S}.RESERVATION_NAME n ON n.RESORT = s.RESORT AND n.RESV_NAME_ID = s.RESV_NAME_ID
 LEFT JOIN {S}.RESERVATION_DAILY_ELEMENT_NAME dn
   ON dn.RESORT = n.RESORT AND dn.RESV_NAME_ID = n.RESV_NAME_ID
  AND dn.RESERVATION_DATE = CASE WHEN {ih}
-                                THEN GREATEST(TRUNC(n.BEGIN_DATE), LEAST(q.BD, TRUNC(n.END_DATE) - 1))
+                                THEN GREATEST(TRUNC(n.BEGIN_DATE), LEAST({bd}, TRUNC(n.END_DATE) - 1))
                                 ELSE TRUNC(n.BEGIN_DATE) END
 LEFT JOIN {S}.RESERVATION_DAILY_ELEMENTS e
   ON e.RESORT = dn.RESORT AND e.RESV_DAILY_EL_SEQ = dn.RESV_DAILY_EL_SEQ AND e.RESERVATION_DATE = dn.RESERVATION_DATE
 {gjoin}
-WHERE s.RESORT = {PROP}
-  AND n.RESORT = {PROP}
-  AND {_arr_col(p)} >= q.A_FROM AND {_arr_col(p)} < q.A_TO
+WHERE n.RESORT = {PROP}
+  AND {arr} >= {lo}
+  AND {arr} < {hi}
   AND ((    {ih} AND n.RESV_STATUS IN ('CHECKED IN', 'DUE OUT'))
        OR (NOT {ih} AND n.RESV_STATUS NOT IN ('CANCELLED', 'NO SHOW', 'WAITLIST')))
-  AND (q.CODE_V = 'ALL' OR UPPER(sr.SPECIAL_REQUEST) = q.CODE_V)
+  AND ({code} = 'ALL' OR UPPER(sr.SPECIAL_REQUEST) = {code})
 ) z
 ORDER BY {_room_order('z."Room"')}, z."Special request", 2"""
 
 
 def special_requests_summary_sql(p: Probe, from_line: str, to_line: str, code_line: str, show_line: str) -> str:
     """Count per special request for the same selection: reservations and adults (OPERA's SUM AD), most first."""
-    full = special_requests_sql(p, from_line, to_line, code_line, show_line).rsplit("ORDER BY", 1)[0]
-    head, body = full.split("\nSELECT * FROM (\n", 1)      # the WITH block stays at the top (plain Oracle 12.2)
-    body = body.rstrip()[:-len(") z")]                         # the inner list without its outer wrapper
-    return f"""{head}
-SELECT y."Special request", MAX(y."Description") AS "Description", COUNT(*) AS "Reservations",
+    inner = special_requests_sql(p, from_line, to_line, code_line, show_line).rsplit("ORDER BY", 1)[0]
+    return f"""SELECT y."Special request", MAX(y."Description") AS "Description", COUNT(*) AS "Reservations",
        SUM(NVL(y."Adults", 0)) AS "Adults"
 FROM (
-{body}
+{inner}
 ) y
 GROUP BY y."Special request"
 ORDER BY 3 DESC, 1"""
 
 
+def guest_email_source(p: Probe):
+    """(e-mail expression, consent expression or None) for reservation alias n, or None. Each is a lookup for that
+    one guest's profile (n.NAME_ID), never a join of every profile: OPERA reads only the guests on the list
+    (9.2.29: a join of the whole e-mail view ran Oracle out of TEMP space, ORA-01652).
+    The narrow view V_ANALYTICS_GUEST_EMAIL (DBA script 02, option E) first; else OPERA's NAME_PHONE."""
+    if p.has("V_ANALYTICS_GUEST_EMAIL", "NAME_ID", "EMAIL"):
+        mail = f"(SELECT MAX(ge.EMAIL) FROM {S}.V_ANALYTICS_GUEST_EMAIL ge WHERE ge.NAME_ID = n.NAME_ID)"
+        ok = (f"(SELECT MAX(ge.EMAIL_OK) FROM {S}.V_ANALYTICS_GUEST_EMAIL ge WHERE ge.NAME_ID = n.NAME_ID)"
+              if "EMAIL_OK" in p.cols["V_ANALYTICS_GUEST_EMAIL"] else None)
+        return mail, ok
+    if p.has("NAME_PHONE", "NAME_ID", "PHONE_ROLE", "PHONE_NUMBER"):
+        cols = p.cols["NAME_PHONE"]
+        prim = "CASE WHEN np.PRIMARY_YN = 'Y' THEN 0 ELSE 1 END, " if "PRIMARY_YN" in cols else ""
+        inact = "AND np.INACTIVE_DATE IS NULL " if "INACTIVE_DATE" in cols else ""
+        inact += "AND (np.END_DATE IS NULL OR np.END_DATE >= TRUNC(SYSDATE)) " if "END_DATE" in cols else ""
+        return (f"""(SELECT MAX(np.PHONE_NUMBER) KEEP (DENSE_RANK FIRST ORDER BY {prim}np.PHONE_NUMBER)
+          FROM {S}.NAME_PHONE np WHERE np.NAME_ID = n.NAME_ID AND np.PHONE_ROLE = 'EMAIL'
+           AND np.PHONE_NUMBER LIKE '%@%' {inact})""", None)
+    return None
+
+
+def guest_comms_sql(p: Probe, date_line: str, send_line: str, only_line: str) -> str:
+    """Guests to write to, with their e-mail: send_line = 'PRE-ARRIVAL' (arriving in 3 to 5 days), 'ARRIVING TODAY' or
+    'DEPARTING TOMORROW', counted from date_line (empty = business date). only_line = 'WITH E-MAIL' or 'ALL'.
+    Read live from OPERA; never stored. Ordered by arrival (departure for departures), then guest name.
+    One arrival-date window on OPERA's index (no CTE, no OR of windows), e-mail looked up per guest."""
+    last, first, vip, gjoin, _a, _b, _n = _resv_common(p)
+    src = guest_email_source(p)
+    ecol, okcol = src if src else ("CAST(NULL AS VARCHAR2(200))", None)
+    ok_sel = f"       {okcol} AS \"E-mail allowed\",\n" if okcol else ""
+    specials = (f"""(SELECT LISTAGG(sr.SPECIAL_REQUEST, ', ') WITHIN GROUP (ORDER BY sr.SPECIAL_REQUEST)
+          FROM {S}.RESERVATION_SPECIAL_REQUESTS s JOIN {S}.SPECIAL_REQUESTS sr ON sr.SPECIAL_REQUEST_ID = s.SPECIAL_REQUEST_ID
+         WHERE s.RESORT = n.RESORT AND s.RESV_NAME_ID = n.RESV_NAME_ID)""" if specials_available(p)
+                else "CAST(NULL AS VARCHAR2(200))")
+    bd = f"NVL(TRUNC(CAST(\n{date_line}\n AS DATE)), TRUNC({BUSINESS_DATE}))"   # CAST: empty = NULL DATE (ORA-00932)
+    send = f"UPPER(\n{send_line}\n)"
+    dep = f"{send} LIKE 'DEPART%'"
+    lo = f"CASE WHEN {send} LIKE 'PRE%' THEN {bd} + 3 WHEN {send} LIKE 'ARRIV%' THEN {bd} ELSE {bd} - 365 END"
+    hi = f"CASE WHEN {send} LIKE 'PRE%' THEN {bd} + 6 ELSE {bd} + 1 END"
+    arr = _arr_col(p)
+    rc_join, pseudo = _pseudo_filter(p)
+    return f"""SELECT * FROM (
+SELECT TRIM({last} || CASE WHEN {first} IS NOT NULL THEN ', ' || {first} END) AS "Guest name",
+       {ecol} AS "E-mail",
+{ok_sel}       TRUNC(n.BEGIN_DATE) AS "Arrival",
+       TRUNC(n.END_DATE) AS "Departure",
+       TRUNC(n.END_DATE) - TRUNC(n.BEGIN_DATE) AS "Nights",
+       e.ROOM AS "Room",
+       {room_type(p, "e.ROOM_CATEGORY")} AS "Room type",
+       dn.ADULTS AS "Adults",
+       {vip} AS "VIP",
+       n.CONFIRMATION_NO AS "Confirmation",
+       {specials} AS "Special requests",
+       n.RESV_STATUS AS "Status"
+FROM {S}.RESERVATION_NAME n
+LEFT JOIN {S}.RESERVATION_DAILY_ELEMENT_NAME dn
+  ON dn.RESORT = n.RESORT AND dn.RESV_NAME_ID = n.RESV_NAME_ID
+ AND dn.RESERVATION_DATE = CASE WHEN {dep} THEN GREATEST(TRUNC(n.BEGIN_DATE), TRUNC(n.END_DATE) - 1)
+                                ELSE TRUNC(n.BEGIN_DATE) END
+LEFT JOIN {S}.RESERVATION_DAILY_ELEMENTS e
+  ON e.RESORT = dn.RESORT AND e.RESV_DAILY_EL_SEQ = dn.RESV_DAILY_EL_SEQ AND e.RESERVATION_DATE = dn.RESERVATION_DATE
+{rc_join}
+{gjoin}
+WHERE n.RESORT = {PROP}
+  AND n.RESV_STATUS NOT IN ('CANCELLED', 'NO SHOW', 'WAITLIST', 'CHECKED OUT')
+  {pseudo}
+  AND {arr} >= {lo}
+  AND {arr} < {hi}
+  AND (NOT {dep} OR TRUNC(n.END_DATE) = {bd} + 1)
+) z
+WHERE (UPPER(
+{only_line}
+      ) NOT LIKE 'WITH%' OR z."E-mail" IS NOT NULL)
+ORDER BY CASE WHEN UPPER(
+{send_line}
+      ) LIKE 'DEPART%' THEN z."Departure" ELSE z."Arrival" END, 1"""
+
+
+# ----------------------------------------------------------------- 9.2.29: in-house guests by company or party
+CRS_COLUMNS = ("EXTERNAL_REFERENCE", "CRS_CONF_NO", "CRS_CONFIRMATION_NO", "CRS_NO", "CRS_NUMBER",
+               "EXTERNAL_REFERENCE_NO", "CRS_REFERENCE")
+PARTY_COLUMNS = ("PARTY_CODE", "PARTY_ID", "PARTY_NAME")
+
+
+def first_col(p: Probe, table, names):
+    cols = p.cols.get(table, {})
+    return next((c for c in names if c in cols), None)
+
+
+def _pseudo_filter(p: Probe):
+    """(join, condition) leaving out pseudo rooms - posting masters such as MICROS, lost postings, misc charges -
+    the same rule as the Guests in house list."""
+    if p.has("RESORT_ROOM_CATEGORY", "PSEUDO_YN"):
+        return (f"LEFT JOIN {S}.RESORT_ROOM_CATEGORY rc ON rc.RESORT = e.RESORT AND rc.ROOM_CATEGORY = e.ROOM_CATEGORY",
+                "AND NVL(rc.PSEUDO_YN, 'N') <> 'Y'")
+    return "", ""
+
+
+def inhouse_accounts_sql(p: Probe, account_line: str) -> str:
+    """Guests in house with company, travel agent, group block and party, the CRS number and folio numbers so far,
+    grouped by company / party. account_line (alone on its line, Metabase tag or bind) = part of a company, agent,
+    block or party name or code; 'ALL' or empty = everyone. Folio numbers exist once a folio has been produced
+    (usually at check-out), so most in-house guests have none yet."""
+    last, first, vip, gjoin, acc_join, acc_col, _night = _resv_common(p)
+    crs = first_col(p, "RESERVATION_NAME", CRS_COLUMNS)
+    party = first_col(p, "RESERVATION_NAME", PARTY_COLUMNS)
+    crs_col = f"TO_CHAR(n.{crs})" if crs else "CAST(NULL AS VARCHAR2(40))"
+    party_col = f"TO_CHAR(n.{party})" if party else "CAST(NULL AS VARCHAR2(40))"
+    blocks = p.has("V_ANALYTICS_BLOCKS", "ALLOTMENT_HEADER_ID", "ALLOTMENT_CODE")
+    bjoin = (f"LEFT JOIN {S}.V_ANALYTICS_BLOCKS h ON h.RESORT = e.RESORT AND h.ALLOTMENT_HEADER_ID = e.ALLOTMENT_HEADER_ID"
+             if blocks else "")
+    block_col = "h.ALLOTMENT_CODE" if blocks else "CAST(NULL AS VARCHAR2(40))"
+    block_name = "h.DESCRIPTION" if blocks and "DESCRIPTION" in p.cols["V_ANALYTICS_BLOCKS"] else "CAST(NULL AS VARCHAR2(80))"
+    ag = "ag.ACCOUNT_NAME" if acc_join else "CAST(NULL AS VARCHAR2(80))"
+    co = "co.ACCOUNT_NAME" if acc_join else "CAST(NULL AS VARCHAR2(80))"
+    ft = p.cols.get("FINANCIAL_TRANSACTIONS", {})
+    folio = (f"""(SELECT LISTAGG(b.BILL_NO, ', ') WITHIN GROUP (ORDER BY b.BILL_NO) FROM (
+            SELECT DISTINCT f.BILL_NO FROM {S}.FINANCIAL_TRANSACTIONS f
+             WHERE f.RESORT = n.RESORT AND f.RESV_NAME_ID = n.RESV_NAME_ID AND f.BILL_NO IS NOT NULL) b)"""
+             if "BILL_NO" in ft and "RESV_NAME_ID" in ft else "CAST(NULL AS VARCHAR2(200))")
+    night = f"GREATEST(TRUNC(n.BEGIN_DATE), LEAST(TRUNC({BUSINESS_DATE}), TRUNC(n.END_DATE) - 1))"
+    rc_join, pseudo = _pseudo_filter(p)
+    return f"""WITH q AS (SELECT UPPER(TRIM(
+{account_line}
+           )) AS A FROM dual)
+SELECT * FROM (
+SELECT COALESCE({co}, {block_name}, {party_col}, {ag}, '(no company or party)') AS "Company / party",
+       e.ROOM AS "Room",
+       TRIM({last} || CASE WHEN {first} IS NOT NULL THEN ', ' || {first} END) AS "Guest name",
+       {vip} AS "VIP",
+       TRUNC(n.BEGIN_DATE) AS "Arrival",
+       TRUNC(n.END_DATE) AS "Departure",
+       n.CONFIRMATION_NO AS "Confirmation",
+       {crs_col} AS "CRS number",
+       {folio} AS "Folio numbers",
+       {co} AS "Company",
+       {ag} AS "Travel agent",
+       {block_col} AS "Block",
+       {party_col} AS "Party",
+       n.RESV_STATUS AS "Status"
+FROM {S}.RESERVATION_NAME n
+CROSS JOIN q
+JOIN {S}.RESERVATION_DAILY_ELEMENT_NAME dn
+  ON dn.RESORT = n.RESORT AND dn.RESV_NAME_ID = n.RESV_NAME_ID AND TRUNC(dn.RESERVATION_DATE) = {night}
+JOIN {S}.RESERVATION_DAILY_ELEMENTS e
+  ON e.RESORT = dn.RESORT AND e.RESV_DAILY_EL_SEQ = dn.RESV_DAILY_EL_SEQ AND e.RESERVATION_DATE = dn.RESERVATION_DATE
+{acc_join}
+{bjoin}
+{rc_join}
+{gjoin}
+WHERE n.RESORT = {PROP}
+  AND n.RESV_STATUS IN ('CHECKED IN', 'DUE OUT')
+  {_inhouse_window(p)}
+  {pseudo}
+  AND (q.A IS NULL OR q.A = 'ALL'
+       OR UPPER({co}) LIKE '%' || q.A || '%' OR UPPER({ag}) LIKE '%' || q.A || '%'
+       OR UPPER({block_col}) LIKE '%' || q.A || '%' OR UPPER({block_name}) LIKE '%' || q.A || '%'
+       OR UPPER({party_col}) LIKE '%' || q.A || '%')
+) z
+ORDER BY 1, {_room_order('z."Room"')}, 3"""
+
+
 def special_codes_sql(p: Probe) -> str:
-    """The property's special request codes, with how many reservations arriving in the next 30 days carry each."""
+    """The property's special request codes, with how many reservations arriving in the next 30 days carry each
+    (counted in one pass over the next 30 days of arrivals, on OPERA's arrival-date index)."""
     srq = p.cols.get("SPECIAL_REQUESTS", {})
     col = lambda c, cast="VARCHAR2(80)": f"sr.{c}" if c in srq else f"CAST(NULL AS {cast})"  # noqa: E731
     status = (f"CASE WHEN sr.INACTIVE_DATE IS NULL THEN 'Active' ELSE 'Inactive since ' "
               f"|| TO_CHAR(sr.INACTIVE_DATE, 'DD Mon YYYY') END") if "INACTIVE_DATE" in srq else "'Active'"
     amen = (f"CASE WHEN sr.AMENITY_YN = 'Y' THEN 'Yes' ELSE 'No' END" if "AMENITY_YN" in srq
             else "CAST(NULL AS VARCHAR2(3))")
-    booked = (f"""(SELECT COUNT(*) FROM {S}.RESERVATION_SPECIAL_REQUESTS s
-         JOIN {S}.RESERVATION_NAME n ON n.RESORT = s.RESORT AND n.RESV_NAME_ID = s.RESV_NAME_ID
-        WHERE s.SPECIAL_REQUEST_ID = sr.SPECIAL_REQUEST_ID AND s.RESORT = {PROP}
-          AND {_arr_col(p)} >= TRUNC({BUSINESS_DATE}) AND {_arr_col(p)} < TRUNC({BUSINESS_DATE}) + 31
-          AND n.RESV_STATUS NOT IN ('CANCELLED', 'NO SHOW', 'WAITLIST'))"""
-              if p.has("RESERVATION_SPECIAL_REQUESTS", "SPECIAL_REQUEST_ID") and "RESERVATION_NAME" in p.cols
-              else "CAST(NULL AS NUMBER)")
+    bd = f"TRUNC({BUSINESS_DATE})"
+    rsr = p.has("RESERVATION_SPECIAL_REQUESTS", "SPECIAL_REQUEST_ID") and "RESERVATION_NAME" in p.cols
+    cjoin = (f"""LEFT JOIN (SELECT s.SPECIAL_REQUEST_ID, COUNT(*) AS N
+             FROM {S}.RESERVATION_NAME n
+             JOIN {S}.RESERVATION_SPECIAL_REQUESTS s ON s.RESORT = n.RESORT AND s.RESV_NAME_ID = n.RESV_NAME_ID
+            WHERE n.RESORT = {PROP} AND {_arr_col(p)} >= {bd} AND {_arr_col(p)} < {bd} + 31
+              AND n.RESV_STATUS NOT IN ('CANCELLED', 'NO SHOW', 'WAITLIST')
+            GROUP BY s.SPECIAL_REQUEST_ID) c ON c.SPECIAL_REQUEST_ID = sr.SPECIAL_REQUEST_ID""" if rsr else "")
+    booked = "NVL(c.N, 0)" if rsr else "CAST(NULL AS NUMBER)"
     order = "NVL(sr.ORDER_BY, 9999), " if "ORDER_BY" in srq else ""
     # the property's codes, or any code used on its reservations (OPERA may file codes under a chain code)
-    used = (f"sr.SPECIAL_REQUEST_ID IN (SELECT s2.SPECIAL_REQUEST_ID FROM {S}.RESERVATION_SPECIAL_REQUESTS s2 "
-            f"WHERE s2.RESORT = {PROP})" if p.has("RESERVATION_SPECIAL_REQUESTS", "SPECIAL_REQUEST_ID") else None)
+    used = (f"EXISTS (SELECT 1 FROM {S}.RESERVATION_SPECIAL_REQUESTS s2 WHERE s2.SPECIAL_REQUEST_ID = sr.SPECIAL_REQUEST_ID "
+            f"AND s2.RESORT = {PROP})" if p.has("RESERVATION_SPECIAL_REQUESTS", "SPECIAL_REQUEST_ID") else None)
     own = f"sr.RESORT = {PROP}" if "RESORT" in srq else None
     where = " OR ".join(f"({x})" for x in (own, used) if x) or "1 = 1"
     return f"""SELECT sr.SPECIAL_REQUEST AS "Code",
@@ -669,9 +820,10 @@ def special_codes_sql(p: Probe) -> str:
        {amen} AS "Amenity",
        {booked} AS "Arriving in the next 30 days"
 FROM {S}.SPECIAL_REQUESTS sr
+{cjoin}
 WHERE {where}
-ORDER BY {order}sr.SPECIAL_REQUEST"""
-
+ORDER BY {order}sr.SPECIAL_REQUEST
+"""
 
 def work_orders_sql(p: Probe, open_only: bool, from_line: str = "", to_line: str = "") -> str:
     """Maintenance work orders: open now, or completed in a period."""
@@ -2579,6 +2731,8 @@ NEEDS = {
     "specials": ["RESERVATION_SPECIAL_REQUESTS", "SPECIAL_REQUESTS", "RESERVATION_NAME", "RESERVATION_DAILY_ELEMENTS",
                  "RESERVATION_DAILY_ELEMENT_NAME", "BUSINESSDATE"],
     "specialcodes": ["SPECIAL_REQUESTS", "BUSINESSDATE"],
+    "inhouseacct": ["RESERVATION_NAME", "RESERVATION_DAILY_ELEMENTS", "RESERVATION_DAILY_ELEMENT_NAME", "BUSINESSDATE"],
+    "guestcomms": ["RESERVATION_NAME", "RESERVATION_DAILY_ELEMENTS", "RESERVATION_DAILY_ELEMENT_NAME", "BUSINESSDATE"],
     "workorders": ["V_ANALYTICS_WORK_ORDERS", "BUSINESSDATE"],
     "changes": ["RESERVATION_ACTION", "RESERVATION_NAME", "BUSINESSDATE"],
     "maintenance": ["ROOM_REPAIRS", "ROOM"],

@@ -123,6 +123,9 @@ SHORT = {   # one line per card; the full description shows when you point at th
     "directrepeat": "Repeat guests on direct, full-rate stays only (guest names).",
     "accompanylive": "Accompanying guests staying on a date, with the main guest (guest names).",
     "specials": "Reservations with a special request, by room number then request (guest names).",
+    "inhouseacct": "Guests in house by company, block or party, with CRS and folio numbers (guest names).",
+    "dailyrates": "The rate for each night by rate code and room type (1-3 adults, extras) - pick room types.",
+    "guestcomms": "Guests to e-mail: pre-arrival, arriving today, departing tomorrow (guest names and e-mail).",
     "specialcodes": "The property's special request codes and how many arrivals carry each.",
     "specialstats": "Rooms, persons, arrivals and revenue per special request: day, month and year.",
     "netrate": "Rate per paid night: gross, tax, net, package, accommodation, after commission.",
@@ -333,7 +336,9 @@ def run_print(item, values):
     if res.returncode == 0 and found and Path(found[-1]).exists():
         return Path(found[-1]), None
     log.warning("portal print %s failed (%s): %s %s", item.key, res.returncode, res.stdout[-2000:], res.stderr[-2000:])
-    lines = [x for x in ((res.stderr or "") + "\n" + (res.stdout or "")).splitlines() if x.strip()]
+    # the error is on stderr (its last line); stdout only carries progress notes
+    lines = [x for x in (res.stderr or "").splitlines() if x.strip()] or \
+            [x for x in (res.stdout or "").splitlines() if x.strip()]
     return None, lines[-1][:300] if lines else "The report did not produce a PDF."
 
 

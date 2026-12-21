@@ -40,7 +40,8 @@ PARTS = "Report parts (no need to open)"
 SENSITIVITY = {
     "Front office - guest names": {"arrivals", "inhouse", "departures", "rooming", "cancellations", "noshows",
                                    "birthdays", "toprepeat", "directrepeat", "accompanylive", "notes", "attendants", "groupsinhouse",
-                                   "dupprofiles", "specials"},
+                                   "dupprofiles", "specials", "inhouseacct"},
+    "Front office - guest contact": {"guestcomms"},   # 9.2.28: e-mail addresses - concierge and front office managers only
     "Finance": {"grouprecon", "grouprecon_reviews", "commission", "trialbal", "cashier", "taxcollected", "nightaudit", "deposits", "flashcheck",
                 "araging", "comps", "coverage", "integrity", "rateoverrides", "credits", "payments", "channelvalue"},
     "Security and systems": {"roomkeys", "useraccounts", "changes", "upgradelog", "roommoves"},
@@ -50,12 +51,12 @@ SENSITIVITY = {
 # in exactly one; permissions are separate (SENSITIVITY). (section heading, short tab name, report keys)
 TABS = [
     ("Front desk", "Front desk", ["arrivals", "inhouse", "departures", "notes", "specials", "rooming", "cancellations",
-                                  "noshows", "birthdays", "accompanylive", "groupsinhouse", "specialcodes"]),
+                                  "noshows", "birthdays", "accompanylive", "groupsinhouse", "inhouseacct", "specialcodes", "guestcomms"]),
     ("Guests and loyalty", "Guests & loyalty", ["toprepeat", "directrepeat", "repeat", "guestloyalty", "stay", "accompany",
                                                 "dupprofiles"]),
     ("Revenue and forecast", "Revenue & forecast", ["managers", "overview", "statmatrix", "market", "pace", "pickup", "histfc",
                                                     "fcchanges", "fcmix", "dowocc", "outlook", "extras", "specialstats"]),
-    ("Rates", "Rates", ["ratecodeperf", "ratecodes", "raterestrictions", "netrate"]),
+    ("Rates", "Rates", ["ratecodeperf", "ratecodes", "dailyrates", "raterestrictions", "netrate"]),
     ("Groups and partners", "Groups & partners", ["blocks", "groupquote", "cutoff", "window", "cancels"]),
     ("Finance", "Finance", ["deposits", "coverage", "araging", "trialbal", "cashier", "taxcollected", "nightaudit", "comps",
                             "grouprecon", "grouprecon_reviews", "commission", "integrity", "rateoverrides", "credits",
@@ -1049,8 +1050,6 @@ GROUP BY 1 ORDER BY 2 DESC LIMIT 10""", {"Total revenue": MONEY0}, None, 12, 7, 
     if not miss and not L.specials_available(probe):
         miss = "needs read access to SPECIAL_REQUESTS and RESERVATION_SPECIAL_REQUESTS (dba_kit\\02_grants_and_views.sql)"
     sp_codes = getattr(probe, "special_codes", []) or []
-    if not miss:
-        print(f"  Special Requests filter: {getattr(probe, 'special_codes_note', '') or 'no codes read - type a code'}")
     sp_args = (opt("date_from", bd_ora), opt("date_to", bd_ora), opt("special", "'ALL'"),
                opt("show", "'Arriving in the period'"))
     rs.append(Report("specials", "Special Requests", "Front office - live from OPERA",
@@ -1070,6 +1069,37 @@ GROUP BY 1 ORDER BY 2 DESC LIMIT 10""", {"Total revenue": MONEY0}, None, 12, 7, 
                          card("Special requests by room", L.special_requests_sql(probe, *sp_args), {"Adults": INT},
                               "One line per reservation and special request. Sorted by room number (no room yet last), "
                               "then special request, then guest name.", 24, 14, totals=False)]))
+    # 9.2.29: in-house guests by company or party, with CRS number and folio numbers
+    miss = needs("inhouseacct")
+    rs.append(Report("inhouseacct", "In-House Guests by Company or Party", "Front office - live from OPERA",
+                     "Everyone checked in right now, grouped by company (else group block, party or travel agent), by "
+                     "room: confirmation, CRS number and the folio numbers produced so far. Company or party = part of a "
+                     "company, travel agent, block or party name or code (empty = everyone). Folio numbers exist once a "
+                     "folio has been printed or settled, so most in-house guests have none yet.", live=True,
+                     params=[("account", "Company or party", "text")], missing=miss,
+                     cards=[] if miss else [
+                         card("In house by company or party", L.inhouse_accounts_sql(probe, opt("account", "'ALL'")), {},
+                              "Sorted by company / party, then room number.", 24, 14, totals=False)]))
+    # 9.2.28: guests to write to (concierge pre-arrival, arrival day, day before departure), with e-mail - live, restricted
+    miss = (needs("guestcomms") or "").replace("DBA script 03e", "dba_kit\\02_grants_and_views.sql") or None
+    if not miss and not L.guest_email_source(probe):
+        miss = ("needs the guest e-mail view: the DBA re-runs dba_kit\\02_grants_and_views.sql and answers Y to "
+                "option E (V_ANALYTICS_GUEST_EMAIL)")
+    rs.append(Report("guestcomms", "Guest Communication List", "Front office - live from OPERA",
+                     "Guests to write to, with their e-mail address: Pre-arrival = arriving in 3 to 5 days, Arriving "
+                     "today, Departing tomorrow - counted from the date (empty = business date). Name, e-mail, arrival, "
+                     "departure, room, room type, adults, VIP, confirmation and special requests. Read live from OPERA "
+                     "and never stored; download as CSV for a mail merge.", live=True,
+                     params=[("send", "Send", "list:Pre-arrival (arriving in 3 to 5 days)|Arriving today|Departing tomorrow"),
+                             ("report_date", "Counted from", "date"),
+                             ("guests", "Guests", "list:With e-mail|All")],
+                     missing=miss,
+                     cards=[] if miss else [
+                         card("Guests to write to", L.guest_comms_sql(probe, opt("report_date", "CAST(NULL AS DATE)"),
+                                                                       opt("send", "'Pre-arrival'"), opt("guests", "'With e-mail'")),
+                              {"Nights": INT, "Adults": INT},
+                              "Ordered by arrival (departure for Departing tomorrow), then guest name. Guests = All also "
+                              "lists those without an e-mail in OPERA.", 24, 14, totals=False)]))
     miss = (needs("specialcodes") or "").replace("DBA script 03e", "dba_kit\\02_grants_and_views.sql") or None
     if not miss and not probe.has("SPECIAL_REQUESTS", "SPECIAL_REQUEST", "RESORT"):
         miss = "needs read access to SPECIAL_REQUESTS (dba_kit\\02_grants_and_views.sql)"
@@ -2725,6 +2755,41 @@ WHERE 1 = 1 {rc_filter("c", "Active")} {rc_period("c")}
 GROUP BY 1, 3 ORDER BY 1, 3""", {"Rate codes": INT},
                               "Only categories holding codes that match the filters.", 24, 8)]))
 
+    # 9.2.29: daily rates - one line per night, rate code and room type, for one or more room types and rate codes
+    def any_of(col, tag):   # comma list typed in a filter: "OVK, BFS" (label or OPERA code)
+        return (f"[[AND EXISTS (SELECT 1 FROM unnest(string_to_array({{{{{tag}}}}}, ',')) t(v) WHERE TRIM(t.v) <> '' AND "
+                f"(UPPER({col}) = UPPER(TRIM(t.v)) OR {col} = reporting.room_label(vp.resort, TRIM(t.v))))]]"
+                if tag == "room_type" else
+                f"[[AND EXISTS (SELECT 1 FROM unnest(string_to_array({{{{{tag}}}}}, ',')) t(v) WHERE TRIM(t.v) <> '' AND "
+                f"UPPER({col}) = UPPER(TRIM(t.v)))]]")
+    dr_from = f"(\n{opt('date_from', 'CURRENT_DATE')}\n)::date"
+    dr_to = f"(\n{opt('date_to', '(CURRENT_DATE + 30)')}\n)::date"   # a year of every code x type is too long
+    rs.append(Report("dailyrates", "Daily Rates", "Revenue and statistics",
+                     "The rate for each night, by rate code and room type: 1, 2 and 3 adults, extra adult and extra child, "
+                     "from the rate seasons copied from OPERA each night. Room type and rate code take one or more codes "
+                     "separated by commas (OVK, BFS). Default: today and the next 30 nights - set Nights to for a longer period, "
+                     "best with one or two room types or rate codes. A season valid on some days "
+                     "of the week only is shown on those days; where two seasons cover a night, both are listed with "
+                     "their season.",
+                     params=[("date_from", "Nights from", "date"), ("date_to", "Nights to", "date"),
+                             ("room_type", "Room types (comma list)", "text"),
+                             ("rate_code", "Rate codes (comma list)", "text")],
+                     cards=[card("Rates by night", f"""SELECT dd::date AS "Night", to_char(dd, 'Dy') AS "Day",
+       vp.rate_code AS "Rate code", vp.room_type AS "Room type",
+       vp.amount_1 AS "1 adult", vp.amount_2 AS "2 adults", vp.amount_3 AS "3 adults",
+       vp.extra_adult AS "Extra adult", vp.extra_child AS "Extra child", vp.season AS "Season"
+FROM reporting.v_rate_prices vp
+CROSS JOIN LATERAL generate_series(GREATEST(vp.begin_date::date, {dr_from}),
+                                   LEAST(COALESCE(vp.end_date::date, {dr_to}), {dr_to}), INTERVAL '1 day') dd
+WHERE (vp.days IS NULL OR vp.days = '' OR position('D' || (EXTRACT(DOW FROM dd)::int + 1) IN vp.days) > 0)
+  {any_of("vp.room_type", "room_type")}
+  {any_of("vp.rate_code", "rate_code")}
+ORDER BY 1, vp.rate_code, vp.room_type""",
+                                 {"1 adult": MONEY2, "2 adults": MONEY2, "3 adults": MONEY2, "Extra adult": MONEY2,
+                                  "Extra child": MONEY2},
+                                 "Days of the week: OPERA's DAY1 = Sunday ... DAY7 = Saturday, as on the Rate Restrictions "
+                                 "report. '*' = a season priced for all room types.", 24, 14, totals=False)]))
+
     rs.append(Report("raterestrictions", "Rate Restrictions", "Revenue and statistics",
                      "Restrictions set in OPERA by date: closed, closed to arrival or departure, minimum and maximum "
                      "stay, advance booking - by room type and rate code or category, named as on OPERA's Restrictions "
@@ -3114,6 +3179,7 @@ def main():
     try:
         with oracle_connect() as ora:
             probe = L.Probe(ora)
+            print(f"  Special Requests filter: {getattr(probe, 'special_codes_note', '') or 'no codes read - type a code'}")
             cur = currency.from_opera(ora, L.S, L.RESORT)   # base currency from OPERA's resort setup (03i)
             if cur:
                 for f in (MONEY0, MONEY2):
@@ -3293,6 +3359,7 @@ def main():
     try:
         with oracle_connect() as ora:
             probe = L.Probe(ora)
+            print(f"  Special Requests filter: {getattr(probe, 'special_codes_note', '') or 'no codes read - type a code'}")
             cur = currency.from_opera(ora, L.S, L.RESORT)   # base currency from OPERA's resort setup (03i)
             if cur:
                 for f in (MONEY0, MONEY2):

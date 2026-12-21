@@ -21,6 +21,7 @@ ACCEPT ACCOUNT CHAR DEFAULT 'OPERA_ANALYTICS_RO' PROMPT 'Read-only account [OPER
 ACCEPT OPT_G CHAR DEFAULT 'Y' PROMPT 'G - guest names for on-screen front-desk lists (Y/N) [Y]: '
 ACCEPT OPT_B CHAR DEFAULT 'N' PROMPT 'B - birthdays as month+day for duplicate-profile matching (Y/N) [N]: '
 ACCEPT OPT_D CHAR DEFAULT 'N' PROMPT 'D - data dictionary role for diagnostics (Y/N) [N]: '
+ACCEPT OPT_E CHAR DEFAULT 'N' PROMPT 'E - guest e-mail for the Guest Communication List (Y/N) [N]: '
 SPOOL opera_analytics_dba_02.txt
 WHENEVER SQLERROR CONTINUE
 
@@ -176,6 +177,46 @@ BEGIN
       SELECT NAME_ID, TO_CHAR(BIRTH_DATE, 'MMDD') AS BIRTH_MMDD FROM OPERA.NAME WHERE BIRTH_DATE IS NOT NULL]';
     EXECUTE IMMEDIATE 'GRANT SELECT ON OPERA.V_ANALYTICS_BIRTHDAYS TO ' || acc;
     DBMS_OUTPUT.PUT_LINE('VIEW     OPERA.V_ANALYTICS_BIRTHDAYS (optional B: month and day only)');
+  END IF;
+  -- optional E (9.2.28): guest e-mail address only (one per profile, primary first), for the live Guest Communication
+  -- List (concierge pre-arrival letters). Never copied to the warehouse. EMAIL_OK = the profile's e-mail consent flag,
+  -- when this OPERA version has one.
+  IF UPPER('&&OPT_E') = 'Y' THEN
+    SELECT COUNT(*) INTO n FROM dba_tab_columns WHERE owner = 'OPERA' AND table_name = 'NAME_PHONE'
+       AND column_name IN ('NAME_ID', 'PHONE_ROLE', 'PHONE_NUMBER');
+    IF n < 3 THEN
+      DBMS_OUTPUT.PUT_LINE('MISSING  OPERA.NAME_PHONE (NAME_ID, PHONE_ROLE, PHONE_NUMBER) - V_ANALYTICS_GUEST_EMAIL not created');
+      miss := miss + 1;
+    ELSE
+      DECLARE
+        prim VARCHAR2(100) := '';
+        inact VARCHAR2(100) := '';
+        okc VARCHAR2(30);
+        c2 NUMBER;
+      BEGIN
+        SELECT COUNT(*) INTO c2 FROM dba_tab_columns WHERE owner = 'OPERA' AND table_name = 'NAME_PHONE' AND column_name = 'PRIMARY_YN';
+        IF c2 > 0 THEN prim := 'CASE WHEN p.PRIMARY_YN = ''Y'' THEN 0 ELSE 1 END, '; END IF;
+        SELECT COUNT(*) INTO c2 FROM dba_tab_columns WHERE owner = 'OPERA' AND table_name = 'NAME_PHONE' AND column_name = 'INACTIVE_DATE';
+        IF c2 > 0 THEN inact := 'AND p.INACTIVE_DATE IS NULL '; END IF;
+        SELECT COUNT(*) INTO c2 FROM dba_tab_columns WHERE owner = 'OPERA' AND table_name = 'NAME_PHONE' AND column_name = 'END_DATE';
+        IF c2 > 0 THEN inact := inact || 'AND (p.END_DATE IS NULL OR p.END_DATE >= TRUNC(SYSDATE)) '; END IF;
+        SELECT MAX(column_name) INTO okc FROM dba_tab_columns WHERE owner = 'OPERA' AND table_name = 'NAME'
+           AND column_name IN ('EMAIL_YN', 'EMAIL_ALLOWED_YN');
+        EXECUTE IMMEDIATE 'CREATE OR REPLACE VIEW OPERA.V_ANALYTICS_GUEST_EMAIL AS SELECT p.NAME_ID, '
+          || 'MAX(p.PHONE_NUMBER) KEEP (DENSE_RANK FIRST ORDER BY ' || prim || 'p.PHONE_NUMBER) AS EMAIL'
+          || CASE WHEN okc IS NOT NULL THEN ', MAX(g.' || okc || ') AS EMAIL_OK' END
+          || ' FROM OPERA.NAME_PHONE p'
+          || CASE WHEN okc IS NOT NULL THEN ' JOIN OPERA.NAME g ON g.NAME_ID = p.NAME_ID' END
+          || ' WHERE p.PHONE_ROLE = ''EMAIL'' AND p.PHONE_NUMBER LIKE ''%@%'' ' || inact || 'GROUP BY p.NAME_ID';
+        EXECUTE IMMEDIATE 'GRANT SELECT ON OPERA.V_ANALYTICS_GUEST_EMAIL TO ' || acc;
+        DBMS_OUTPUT.PUT_LINE('VIEW     OPERA.V_ANALYTICS_GUEST_EMAIL (optional E: e-mail only'
+          || CASE WHEN okc IS NOT NULL THEN ', consent ' || okc END || ')');
+        ok := ok + 1;
+      EXCEPTION WHEN OTHERS THEN   -- never stops the rest of the script
+        DBMS_OUTPUT.PUT_LINE('MISSING  V_ANALYTICS_GUEST_EMAIL not created: ' || SQLERRM);
+        miss := miss + 1;
+      END;
+    END IF;
   END IF;
   IF UPPER('&&OPT_D') = 'Y' THEN
     EXECUTE IMMEDIATE 'GRANT SELECT_CATALOG_ROLE TO ' || acc;

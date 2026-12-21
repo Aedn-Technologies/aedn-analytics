@@ -39,7 +39,7 @@ OUT_DIR = BASE_DIR / "reports" / "printed"
 KEEP_DAYS = int(os.getenv("PRINT_KEEP_DAYS", "30"))
 GUEST_LISTS = {"arrivals", "inhouse", "departures"}
 NAMES_INSIDE = GUEST_LISTS | {"deposits", "notes", "stays", "changes", "rooming", "cancellations", "noshows", "birthdays",
-                              "toprepeat", "directrepeat", "comps", "accompanylive", "dupprofiles", "specials"}   # printed to reports\frontdesk, kept 7 days
+                              "toprepeat", "directrepeat", "comps", "accompanylive", "dupprofiles", "specials", "guestcomms", "inhouseacct"}   # printed to reports\frontdesk, kept 7 days
 NAVY, LIGHT, RULE = "#1F3A5F", "#EEF2F6", "#C9D2DC"
 TITLE = ParagraphStyle("t", fontName="Helvetica-Bold", fontSize=13, leading=15, textColor=colors.HexColor(NAVY))
 H2 = ParagraphStyle("h2", fontName="Helvetica-Bold", fontSize=10, leading=13, spaceBefore=8, spaceAfter=3,

@@ -2,6 +2,41 @@ Aedn Analytics - release notes (formerly OPERA Analytics)
 ==============================================================================
 One version number everywhere: scripts\version.py (reports, Control Panel, setup wizard footer, Setup.exe name).
 
+9.2.29  (21 Dec 2026)
+ * New report: In-House Guests by Company or Party (Front desk, live, guest names): everyone checked in, grouped by
+   company (else group block, party or travel agent) and room number, with confirmation, CRS number (OPERA's
+   external reference), the folio numbers produced so far, company, travel agent, block and party. Filter: part of a
+   company, agent, block or party name or code. Folio numbers exist once a folio has been printed or settled.
+ * New report: Daily Rates (Rates): the rate for each night by rate code and room type - 1, 2 and 3 adults, extra
+   adult and child - for one or more room types and rate codes (comma list, label or OPERA code). Default: today and
+   the next 364 nights. Seasons valid on some weekdays only are shown on those days (DAY1 = Sunday, as on Rate
+   Restrictions); where two seasons cover a night, both are listed with their season.
+ * Guest Communication List: e-mail addresses past their end date in OPERA are left out.
+ * Guest Communication List: the e-mail is looked up for each listed guest only (joining the whole e-mail view ran
+   Oracle out of TEMP space, ORA-01652). Special Requests and the Guest Communication List filter OPERA's indexed
+   arrival date directly; Special Request Codes counts the next 30 days in one pass. Daily Rates opens on the next
+   30 nights (a year of every rate code and room type was too long to load or print).
+ * Guest Communication List: printing with the date left empty failed (ORA-00932); fixed. The Print portal now
+   shows the real error when a print fails.
+ * Both new guest lists leave out pseudo rooms (posting masters such as MICROS, lost postings, misc charges),
+   the same rule as Guests in house.
+ * DBA kit 02, option E: checked against OPERA 5.6.19's NAME_PHONE columns; an error in option E is reported and
+   never stops the rest of the script. Replace the whole dba_kit folder before running it (the zip holds a dba_kit
+   folder: extracting it into C:\dba_kit gives C:\dba_kit\dba_kit, and the old script then runs).
+ * 82 reports (43 warehouse, 39 live).
+
+9.2.28  (21 Dec 2026)
+ * New report: Guest Communication List (Front desk, live from OPERA) for concierge letters. Send = Pre-arrival
+   (arriving in 3 to 5 days), Arriving today or Departing tomorrow, counted from a date (empty = business date);
+   Guests = With e-mail (default) or All. Guest name, e-mail, arrival, departure, nights, room, room type, adults,
+   VIP, confirmation and special requests, by arrival (departure) then name. Prints in the Print portal (landscape,
+   "Contains guest details" footer, kept 7 days in reports\frontdesk); download as CSV in Metabase for a mail merge.
+ * E-mail addresses are read live and never stored. The report sits in its own folder, "Front office - guest
+   contact": nobody sees it until an administrator gives a group access (concierge, front office managers).
+ * DBA kit 02: new option E creates OPERA.V_ANALYTICS_GUEST_EMAIL (profile number and e-mail address only, primary
+   first, with the e-mail consent flag where OPERA has one). The report also works with read access to NAME_PHONE.
+ * 80 reports (42 warehouse, 38 live).
+
 9.2.27  (21 Dec 2026)
  * Fix: Control Panel > "Metabase: status, start, stop, restart" opened a window without its Status, Start,
    Restart and Stop buttons (they were lost when the start-up progress window was added in 9.2.9). The four

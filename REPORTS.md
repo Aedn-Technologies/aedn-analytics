@@ -1,10 +1,10 @@
-# Aedn Analytics report catalogue (v9.2.27)
+# Aedn Analytics report catalogue (v9.2.29)
 
-79 reports for hotels running OPERA PMS on-premises (OPERA PMS 5.6.x.x on-premises, verified on 5.6.19.x with Oracle Database 12.2; not OPERA Cloud): 42 from the history warehouse (refreshed every 15 minutes and after night audit) and 37 read live from OPERA when opened. Every report opens in Metabase and prints from the Print portal.
+82 reports for hotels running OPERA PMS on-premises (OPERA PMS 5.6.x.x on-premises, verified on 5.6.19.x with Oracle Database 12.2; not OPERA Cloud): 43 from the history warehouse (refreshed every 15 minutes and after night audit) and 39 read live from OPERA when opened. Every report opens in Metabase and prints from the Print portal.
 
 **Source**: *History* = analytics warehouse; *Live* = read from OPERA at that moment, nothing stored. **Access**: the group of staff who can open it (Revenue, Operations, Guest names, Finance, Security). Reports in *Guest names* show names on screen and print only; the warehouse holds no guest names.
 
-## Revenue and statistics (18)
+## Revenue and statistics (19)
 
 Performance, pace, pickup, forecast and rate codes.
 
@@ -26,6 +26,7 @@ Performance, pace, pickup, forecast and rate codes.
 | **Specials Statistics** | Night-audit figures for reservations with a special request (anniversary, honeymoon, crib ...): rooms, persons, arrivals, no-shows, cancellations and room, food and other revenue, for the business date (latest if empty), the month to date and the calendar year to date. Same figures as OPERA's Specials Statistics report. | Business date | History | Revenue |
 | **Rate Code Performance** | Which rate codes sell: room nights, revenue, ADR, guests, length of stay and how far ahead guests book, fiscal year to date against the same dates last year, and the next 6 months on the books. Lists rate codes open for sale with no stays. Filters: status today (default All), room type, class, category, the rate code's market and source, rate code. Updated after each night audit. | Status, Room type, Rate class, Rate category, Market (rate code), Source (rate code), Rate code | History | Revenue |
 | **Rate Code Details** | How each rate code is set up in OPERA (class, category, market, source, sell dates, minimum stay, commission, transaction codes, room types) and its prices by season and room type (1, 2 and 3 adults, extra adult and child), with OPERA's rate classes and categories. Filters: status today (default Active; Not yet on sale, Ended, Inactive or All), stay period (codes and seasons priced in it), class, category, rate code. Copied from OPERA each night. | Status, Stay from, Stay to, Rate class, Rate category, Market (rate code), Source (rate code), Rate code | History | Revenue |
+| **Daily Rates** | The rate for each night, by rate code and room type: 1, 2 and 3 adults, extra adult and extra child, from the rate seasons copied from OPERA each night. Room type and rate code take one or more codes separated by commas. Default: today and the next 364 nights. | Nights from, Nights to, Room types (comma list), Rate codes (comma list) | History | Revenue |
 | **Rate Restrictions** | Restrictions set in OPERA by date: closed, closed to arrival or departure, minimum and maximum stay, advance booking - by room type and rate code or category, named as on OPERA's Restrictions screen. Copied from OPERA each night for the next 400 days. Default: the next 30 days. Empty = no restriction set in OPERA for those dates. | From, To, Room type, Rate code | History | Revenue |
 | **Business Outlook** | How the business is doing and where it is heading: the fiscal-year projection with its likely range against last year and budget, momentum, pace, leakage, the forecast's own track record, 24-month trends and ranked signals on where marketing could help. All figures recalculated after each refresh. | - | History | Revenue |
 
@@ -58,7 +59,7 @@ Repeat guests, booking behaviour, agents and channels.
 | **Net Rate after Commission** | Average rate per paid room night, step by step: total rate incl. room tax, room tax, net rate (excl. tax), the package F&B and other part, the accommodation rate, commission (from the verified commission rules - 0 where none applies) and net rate after commission. By month vs last year, booking source, travel agent and market. Default: this fiscal year to the last night loaded. | Nights from, Nights to | History | Revenue |
 | **Block Cut-off Watch** | Group blocks reaching their cut-off date within the next days (default 30) with rooms still not picked up - release or chase them in time. | Days ahead | Live | Revenue |
 
-## Front office (15)
+## Front office (17)
 
 Same-day lists read live from OPERA when opened.
 
@@ -70,6 +71,7 @@ Same-day lists read live from OPERA when opened.
 | **Guest Notes, Traces and Alerts** | Comments, special requests, traces, alerts and preferences for arriving guests (date, today if empty) and for everyone in house. | Arrival date | Live | Guest names |
 | **Special Requests** | Reservations with a special request (anniversary, honeymoon, crib, late check-out ...), ordered by room number, then special request. Default: arriving today. Show = In house now lists guests checked in (the dates are then not used). Special request = one code, or All. | Arrival from, Arrival to, Special request, Show | Live | Guest names |
 | **Special Request Codes** | The property's special request codes and descriptions as set up in OPERA, with how many reservations arriving in the next 30 days carry each one. | - | Live | Revenue |
+| **Guest Communication List** | Guests to write to, with their e-mail address: Pre-arrival = arriving in 3 to 5 days, Arriving today, Departing tomorrow - counted from the date (empty = business date). Name, e-mail, arrival, departure, room, room type, adults, VIP, confirmation and special requests. Read live from OPERA and never stored; download as CSV for a mail merge. | Send, Counted from, Guests | Live | Front office - guest contact |
 | **Rooming List** | Every guest booked in a group block, by block and room. Enter a block code for one group, or leave it empty for all blocks. Default: arrivals today to 30 days ahead. | Block code, Arrivals from, Arrivals to | Live | Guest names |
 | **Cancellation List** | Reservations cancelled in the period: when, reason, how far ahead, and the booked room revenue lost. Default: yesterday and today. | Cancelled from, Cancelled to | Live | Guest names |
 | **No-show List** | Guests who did not arrive, by arrival date, with guarantee and booked room revenue. Default: last night. | Arrivals from, Arrivals to | Live | Guest names |
@@ -79,6 +81,7 @@ Same-day lists read live from OPERA when opened.
 | **Repeat Guests - Direct, Full Rate** | Repeat guests counted on direct, full-rate stays only: no complimentary or house-use stays, no discounts, no military or travel-agent rate codes and no travel agent on the booking. For offers and recognition aimed at guests who book direct. | Status, Usual travel month, At least ... direct stays | Live | Guest names |
 | **Possible Duplicate Profiles** | Guests who seem to have more than one OPERA profile - same surname and first name, and the same birthday where OPERA has one. Merge them in OPERA (Profiles - Merge) so stays, preferences and loyalty sit on one profile. Only profiles with a stay or booking here. | Matched on | Live | Guest names |
 | **Groups In House** | Every group block with guests in house right now: rooms, adults, children, total guests, named accompanying guests, and rooms that arrived or leave today. Then the rooms and guests of each group (type a block code for one group). | Block code | Live | Guest names |
+| **In-House Guests by Company or Party** | Everyone checked in right now, grouped by company (else group block, party or travel agent), by room: confirmation, CRS number and the folio numbers produced so far. Company or party = part of a company, travel agent, block or party name or code (empty = everyone). | Company or party | Live | Guest names |
 
 ## Rooms and operations (12)
 
