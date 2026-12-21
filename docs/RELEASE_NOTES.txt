@@ -6,6 +6,8 @@ One version number everywhere: scripts\version.py (reports, Control Panel, setup
  * Fix: Control Panel > "Metabase: status, start, stop, restart" opened a window without its Status, Start,
    Restart and Stop buttons (they were lost when the start-up progress window was added in 9.2.9). The four
    buttons are back.
+ * Fix: the manual (docs\manual.html) showed no content since 9.2.9 (a quote mark in one line stopped its script).
+   Every document page is now checked for script errors before a release.
 
 9.2.26  (18 Dec 2026)
  * Fix: in the Print portal the Special request filter was a box to type into. The portal lists its forms without
