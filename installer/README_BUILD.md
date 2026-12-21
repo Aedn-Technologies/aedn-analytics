@@ -1,4 +1,4 @@
-# Building OperaAnalytics_Setup_<version>.exe (version from scripts\version.py, now 9.2.25)
+# Building OperaAnalytics_Setup_<version>.exe (version from scripts\version.py, now 9.2.27)
 
 Done once per release on a Windows 10/11 PC with internet access (not the OPERA server, not the live analytics
 server). About 20-30 minutes, mostly downloads. The finished Setup.exe then installs without internet.
@@ -11,7 +11,7 @@ server). About 20-30 minutes, mostly downloads. The finished Setup.exe then inst
    cd C:\Build\OperaAnalytics_v9
    powershell -ExecutionPolicy Bypass -File installer\build.ps1 -MetabaseVersion v0.56.9
    ```
-4. Result: `installer\Output\Aedn_Analytics_Setup_9.2.25.exe` (about 0.7-1 GB).
+4. Result: `installer\Output\Aedn_Analytics_Setup_9.2.27.exe` (about 0.7-1 GB).
 
 `build.ps1` installs Inno Setup and Python 3.12 with winget if missing, downloads every runtime, the Oracle JDBC
 driver and the Python libraries, runs the **fresh-install test**, then compiles. Run it again after a failure:

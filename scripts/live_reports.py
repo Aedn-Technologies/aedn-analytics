@@ -41,6 +41,27 @@ TABLES = ["RESERVATION_NAME", "RESERVATION_DAILY_ELEMENTS", "RESERVATION_DAILY_E
           "GROUP_STAT_DAILY", "RATE_HEADER", "RESERVATION_DEPOSIT_SCHEDULE"]
 
 
+# 9.2.26: the Print portal lists its forms without connecting to OPERA, so the codes read at the last build are kept
+SPECIAL_CODES_FILE = APPSET.BASE_DIR / "config" / "special_request_codes.json"
+
+
+def save_special_codes(codes):
+    try:
+        import json
+        SPECIAL_CODES_FILE.parent.mkdir(parents=True, exist_ok=True)
+        SPECIAL_CODES_FILE.write_text(json.dumps({RESORT: codes}), encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def load_special_codes():
+    try:
+        import json
+        return list(json.loads(SPECIAL_CODES_FILE.read_text(encoding="utf-8")).get(RESORT, []))
+    except Exception:  # noqa: BLE001
+        return []
+
+
 class Probe:
     """Which OPERA tables/views this account can read, and their columns and types."""
 
@@ -91,6 +112,7 @@ class Probe:
                     codes = [x for x in codes if re.fullmatch(r"[A-Z0-9_ .&/+-]{1,20}", x)]
                     if codes:
                         self.special_codes, self.special_codes_note = codes, f"{len(codes)} codes ({label})"
+                        save_special_codes(codes)
                         break
 
     def has(self, table, *columns):

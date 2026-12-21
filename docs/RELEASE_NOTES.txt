@@ -2,6 +2,17 @@ Aedn Analytics - release notes (formerly OPERA Analytics)
 ==============================================================================
 One version number everywhere: scripts\version.py (reports, Control Panel, setup wizard footer, Setup.exe name).
 
+9.2.27  (21 Dec 2026)
+ * Fix: Control Panel > "Metabase: status, start, stop, restart" opened a window without its Status, Start,
+   Restart and Stop buttons (they were lost when the start-up progress window was added in 9.2.9). The four
+   buttons are back.
+
+9.2.26  (18 Dec 2026)
+ * Fix: in the Print portal the Special request filter was a box to type into. The portal lists its forms without
+   connecting to OPERA, so it now uses the codes read at the last Build the Reports menu (kept in
+   config\special_request_codes.json): a drop-down of All and every code. Run Build the Reports menu once after
+   the update, and again when a code is added in OPERA.
+
 9.2.25  (18 Dec 2026)
  * Fix: the Special Requests filter showed only "All". OPERA can file the special request codes under a chain or
    other resort code than the property's, so the list now takes the property's codes, else every code used on the

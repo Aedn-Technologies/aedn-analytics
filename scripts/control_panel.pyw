@@ -294,6 +294,12 @@ class App(tk.Tk):
             if action in ("start", "restart") and self.busy:
                 self.metabase_progress(restart=action == "restart")
 
+        for i, (label, action, ask) in enumerate([
+                ("Status", "status", None), ("Start", "start", None),
+                ("Restart", "restart", "Restart Metabase now? Everyone using it is cut off for 1-3 minutes."),
+                ("Stop", "stop", "Stop Metabase? It stays stopped (also after a reboot) until you press Start.")]):
+            ttk.Button(frm, text=label, command=lambda a=action, q=ask: go(a, q)).grid(row=1, column=i, padx=4)
+
     def metabase_progress(self, restart=False):
         """Live progress while Metabase starts: reads Metabase's own health check, which reports how far its start-up
         is (0-100%) while it loads. Shows the stage, the percentage and the time so far; closes itself when it is up."""
@@ -354,11 +360,6 @@ class App(tk.Tk):
 
         win.after(500, tick)
 
-        for i, (label, action, ask) in enumerate([
-                ("Status", "status", None), ("Start", "start", None),
-                ("Restart", "restart", "Restart Metabase now? Everyone using it is cut off for 1-3 minutes."),
-                ("Stop", "stop", "Stop Metabase? It stays stopped (also after a reboot) until you press Start.")]):
-            ttk.Button(frm, text=label, command=lambda a=action, q=ask: go(a, q)).grid(row=1, column=i, padx=4)
 
     # ---------------------------------------------------------------- run jobs
     def run(self, title, *steps, on_done=None):

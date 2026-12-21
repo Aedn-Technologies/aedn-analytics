@@ -52,6 +52,7 @@ NO_TOTAL = re.compile(r"rate|adr|avg|%|occ|per room|revpar|code|confirmation|tra
 def empty_probe():
     p = L.Probe.__new__(L.Probe)
     p.cols = {}
+    p.special_codes = L.load_special_codes()   # 9.2.26: the Special request drop-down without an OPERA call
     return p
 
 
